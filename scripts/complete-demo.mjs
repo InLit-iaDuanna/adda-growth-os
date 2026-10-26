@@ -23,7 +23,7 @@ const env = {
   ADDA_DATA_FILE: runtime, SESSION_SECRET: 'local-complete-test-secret-change-me', AI_PROVIDER: 'deterministic_offline',
   LIVE_EXTERNAL_WRITES: 'false', ALLOW_TEST_OUTBOX: 'false', WORKER_HEARTBEAT_SECONDS: '1'
 };
-console.log(`ADDA 完整合成数据\n运营 http://127.0.0.1:${port}/admin\n审核 http://127.0.0.1:${port}/review\n收银 http://127.0.0.1:${port}/staff\n顾客入口：使用 artifacts/test-data/manifest.json 的 source token 组成 /s/du-gate-demo/c/<token>\n真实外发已关闭；Ctrl+C 同时退出 Web 与 worker。`);
+console.log(`ADDA 完整合成数据\n店长助理 http://127.0.0.1:${port}/assistant\n审核 http://127.0.0.1:${port}/review\n收银 http://127.0.0.1:${port}/staff\n顾客入口：使用 artifacts/test-data/manifest.json 的 source token 组成 /s/du-gate-demo/c/<token>\n真实外发已关闭；Ctrl+C 同时退出 Web 与 worker。`);
 const children = [entry, worker].map((file) => spawn(process.execPath, [file], { cwd: root, env, stdio: 'inherit' }));
 let stopping = false;
 function stop(code = 0) { if (stopping) return; stopping = true; for (const child of children) if (child.exitCode === null) child.kill('SIGTERM'); process.exitCode = code; }

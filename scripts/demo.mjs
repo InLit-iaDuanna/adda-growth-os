@@ -37,7 +37,7 @@ const seed=spawnSync(process.execPath,['dist/scripts/seed-demo.js'],{cwd:root,en
 if(seed.error || seed.status!==0){console.error(seed.error||'demo_seed_failed');process.exit(1);}
 const samples=spawnSync(process.execPath,['dist/scripts/seed-assistant-demo.js'],{cwd:root,env,stdio:'inherit'});
 if(samples.error || samples.status!==0){console.error('demo_sample_setup_failed');process.exit(1);}
-console.log(`\nADDA — SUIWU 随物旗下品牌\n店长助理 http://127.0.0.1:${env.PORT}/assistant\n高级工具 http://127.0.0.1:${env.PORT}/admin\n审核 http://127.0.0.1:${env.PORT}/review\n收银 http://127.0.0.1:${env.PORT}/staff\n顾客入口：在活动中生成来源链接。\nAI：${env.AI_PROVIDER}${env.AI_PROVIDER==='codebuddy_cli'?` / ${env.CODEBUDDY_MODEL} / effort=${env.CODEBUDDY_EFFORT} / transport=${env.CODEBUDDY_TRANSPORT}`:''}\n仅本机演示；真实外发关闭；Ctrl+C 同时退出 web 与 worker。\n`);
+console.log(`\nADDA — SUIWU 随物旗下品牌\n店长助理 http://127.0.0.1:${env.PORT}/assistant\n审核 http://127.0.0.1:${env.PORT}/review\n收银 http://127.0.0.1:${env.PORT}/staff\n顾客入口：在活动中生成来源链接。\nAI：${env.AI_PROVIDER}${env.AI_PROVIDER==='codebuddy_cli'?` / ${env.CODEBUDDY_MODEL} / effort=${env.CODEBUDDY_EFFORT} / transport=${env.CODEBUDDY_TRANSPORT}`:''}\n仅本机演示；真实外发关闭；Ctrl+C 同时退出 web 与 worker。\n`);
 const children=[];let stopping=false;
 function stop(code=0){if(stopping)return;stopping=true;process.exitCode=code;for(const child of children)if(child.exitCode===null)child.kill('SIGTERM');}
 for(const file of [entry,'dist/apps/worker/src/index.js']){

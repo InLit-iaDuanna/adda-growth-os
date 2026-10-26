@@ -33,9 +33,12 @@ import { parseControlRequest } from '../../../packages/domain/src/control-reques
 import { commandControlRun, listControlRuns } from '../../../packages/domain/src/control-runs';
 import { ATTRIBUTION_MODEL } from '../../../packages/domain/src/attribution-policy';
 import { DomainError, timestampInput, requireTimeRange } from '../../../packages/domain/src/validation';
-import { renderAdminPage, renderConsumerPage } from './ui';
 import { handleTaskRoute } from './task-routes';
-import { renderAssistantPage } from './ui/assistant-page';
+import { renderOwnerPage } from './v2/owner-page';
+import { renderConsumerV2 } from './v2/consumer-page';
+import { renderStaffPage } from './v2/staff-page';
+import { renderReviewPage } from './v2/review-page';
+import type { RenderedPage } from './v2/document';
 import { checkContentApproval } from '../../../packages/domain/src/content-policy';
 
 const MAX_BODY_BYTES = 256 * 1024;
@@ -153,12 +156,11 @@ async function route(
   }
 
   if (pathname === '/assistant' && method === 'GET') {
-    sendHtml(res, 200, renderAssistantPage()); return;
+    sendPage(res, 200, renderOwnerPage()); return;
   }
-  if (['/', '/admin', '/review', '/staff'].includes(pathname) && method === 'GET') {
-    sendHtml(res, 200, renderAdminPage(pathname === '/review' ? 'review' : pathname === '/staff' ? 'staff' : 'admin'));
-    return;
-  }
+  if (pathname === '/staff' && method === 'GET') { sendPage(res, 200, renderStaffPage()); return; }
+  if (pathname === '/review' && method === 'GET') { sendPage(res, 200, renderReviewPage()); return; }
+  if (['/', '/admin'].includes(pathname) && method === 'GET') { res.writeHead(302, { location: '/assistant', 'cache-control': 'no-store' }); res.end(); return; }
 
   const consumerMatch = pathname.match(/^\/s\/([^/]+)\/c\/([^/]+)$/);
   if (consumerMatch && method === 'GET') {
@@ -174,12 +176,12 @@ async function route(
       if (sourceTask.status !== 'ready' || !approval || !checkContentApproval(taskState, approval, nowIso()).ok) { sendHtml(res, 409, '<!doctype html><html lang="zh-CN"><meta name="viewport" content="width=device-width,initial-scale=1"><title>内容待确认</title><p>这份内容尚无有效确认版本，请联系门店。</p></html>'); return; }
     }
     await repository.addTouchEvent({ tenantId: link.tenantId, storeId: link.storeId, sourceLinkId: link.id, eventType: 'view', sessionTokenHash: hashToken(`${token}:${req.headers['user-agent'] || ''}`, config.sessionSecret) });
-    sendHtml(res, 200, renderConsumerPage(store.slug, link.label, token, sourceTask ? taskState.contentRevisions.find(r => r.id === sourceTask.revisionId)?.packageData.variants || [] : []));
+    sendPage(res, 200, renderConsumerV2(store.slug, link.label, token, sourceTask ? taskState.contentRevisions.find(r => r.id === sourceTask.revisionId)?.packageData.variants || [] : []));
     return;
   }
   const consumerJoinMatch = pathname.match(/^\/s\/([^/]+)(?:\/join)?$/);
   if (consumerJoinMatch && method === 'GET') {
-    sendHtml(res, 200, renderConsumerPage(decodeURIComponent(consumerJoinMatch[1])));
+    sendPage(res, 200, renderConsumerV2(decodeURIComponent(consumerJoinMatch[1])));
     return;
   }
 
@@ -1103,6 +1105,7 @@ async function route(
     const intent = repository.findPublicationIntent(decodeURIComponent(publicationMatch[1]));
     if (!intent || intent.tenantId !== context.actor.tenantId || !context.actor.storeIds.includes(intent.storeId)) return notFound(res, requestId);
     const body = await readJson(req);
+    if (body.evidence_url !== undefined && body.evidence_url !== null && !isSafeEvidenceUrl(body.evidence_url)) return badRequest(res, requestId, 'publication_url_invalid');
     const receipt = await repository.addPublicationReceipt({ intentId: intent.id, evidenceType: 'operator_attested', externalPostId: typeof body.external_post_id === 'string' ? body.external_post_id : null, evidenceUrl: typeof body.evidence_url === 'string' ? body.evidence_url : null, createdBy: context.actor.userId });
     sendJson(res, 200, { intent: publicPublicationIntent(repository.findPublicationIntent(intent.id) || intent), receipt });
     return;
@@ -1993,6 +1996,18 @@ function sendJson(res: ServerResponse, status: number, payload: unknown): void {
   const body = JSON.stringify(payload);
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
   res.end(body);
+}
+
+/** Operator-attested publication links are rendered as hrefs later; only plain http(s) URLs qualify. */
+function isSafeEvidenceUrl(value: unknown): boolean {
+  if (typeof value !== 'string' || !value || value.length > 2000) return false;
+  try { const url = new URL(value); return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password; }
+  catch { return false; }
+}
+
+function sendPage(res: ServerResponse, status: number, page: RenderedPage): void {
+  res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': page.csp, 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'strict-origin-when-cross-origin', 'permissions-policy': 'camera=(), microphone=(), geolocation=()' });
+  res.end(page.html);
 }
 
 function sendHtml(res: ServerResponse, status: number, body: string): void {

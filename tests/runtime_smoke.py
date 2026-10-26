@@ -61,7 +61,7 @@ with tempfile.TemporaryDirectory(prefix='adda-runtime-') as temp:
         stop();check('graceful stop closes both web and worker',process.returncode==0)
         start();_,login=api('/api/auth/login',{'email':'owner@demo.adda.local','password':'demo-only-password'});csrf=login['csrf_token']
         _,saved=api('/api/control/runs/'+run_id);check('fresh launcher restart retains completed run, no duplicate attempt',saved['item']['status']=='completed' and [n['attempts'] for n in saved['item']['nodes']]==[1,1])
-        for path in ['/admin','/review','/staff','/assets/brand/99b0b4ec1602cc2760ffed5944b53444.jpg']:
+        for path in ['/assistant','/review','/staff','/assets/brand/99b0b4ec1602cc2760ffed5944b53444.jpg']:
             with client.open(base+path) as response:check('runtime route '+path,response.status==200 and len(response.read())>100)
     except Exception as exc:failure=str(exc);checks.append({'name':'runtime_failure','passed':False,'detail':failure})
     finally:

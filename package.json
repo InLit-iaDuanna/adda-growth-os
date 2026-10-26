@@ -53,8 +53,8 @@
     "test:data": "npm run build && node scripts/verify-complete-test-data.mjs",
     "demo:complete": "npm run build && node scripts/complete-demo.mjs",
     "test:compiled": "node scripts/test-compiled.mjs",
-    "test:ui": "node --test --import tsx tests/ui-refactor.test.ts",
-    "test:unified": "npm run build && node --test dist/tests/ab-workspace.test.js dist/tests/unified-backend.test.js",
+    "test:ui": "node --test --import tsx tests/v2-ui.test.ts",
+    "test:unified": "npm run build && node --test dist/tests/unified-backend.test.js",
     "test:browser": "node scripts/browser-tests.mjs",
     "test:browser:setup": "python3 -m pip install -r requirements-browser.txt && python3 -m playwright install chromium",
     "demo": "node scripts/demo.mjs",
@@ -63,7 +63,6 @@
     "validate:unified": "node scripts/validate-unified.mjs",
     "start:local": "node scripts/local.mjs",
     "test:tasks": "npm run build && node --test dist/tests/task-assistant.test.js",
-    "test:browser:tasks": "python3 tests/browser_tasks.py",
     "package:assistant": "python3 scripts/package-assistant.py",
     "verify:assistant-package": "python3 scripts/verify-assistant-package.py"
   },

@@ -1,4 +1,39 @@
 {
+  "ui_v2_2026_10_27": {
+    "status": "validated_local_delivery",
+    "exec_plan": ".agent/plans/UI_V2_2026_10_27.md",
+    "evidence_dir": "artifacts/v2-ui-2026-10-27",
+    "scope": "v2 interface rebuild for /assistant, /staff, /review and customer H5; three-language UI (en, zh-CN, bn) with one layout; legacy /admin removed and redirected; backend unchanged",
+    "delivery_level": "DEMO_READY",
+    "production_ready": false,
+    "external_writes_enabled": false,
+    "validation": {
+      "lint": 0,
+      "typecheck": 0,
+      "build": 0,
+      "npm_test": {
+        "total": 176,
+        "passed": 176,
+        "failed": 0,
+        "skipped": 0
+      },
+      "browser_v2": {
+        "passed": 17,
+        "failed": 0,
+        "page_errors": 0,
+        "csp_violations": 0
+      }
+    },
+    "external_blocked": [
+      "native Bengali sign-off for interface strings"
+    ],
+    "open_items": [
+      "deploy v2 to the demo server after owner confirmation",
+      "daily report narrative in the selected UI language"
+    ],
+    "completed_at": "2026-10-27",
+    "code_review": "3 high / 4 medium / 5 low findings fixed before commit"
+  },
   "task_assistant_2026_10_18": {
     "status": "validated_local_delivery",
     "exec_plan": ".agent/plans/G08_TASK_ASSISTANT_2026_10_18.md",

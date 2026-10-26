@@ -1,5 +1,7 @@
 # ADDA Growth OS — 统一源码交付
 
+2026-10-27 **v2.0 界面**：全部入口按新的 ADDA 品牌风格重建，支持中文、English、বাংলা 三语切换且界面统一；旧的 `/admin` 工作台已删除（`/` 和 `/admin` 跳转到店长助理）。说明与验收证据见 [v2 验收记录](artifacts/v2-ui-2026-10-27/README.md)；孟语界面文字仍待本地审核员签认。演示服务器仍是 2026-10-14 的旧版本，尚未更新。
+
 2026-10-18 新增原工程集成的「ADDA 店长助理」。交付包用 `npm run demo` 启动，打开 <http://127.0.0.1:3000/assistant>；自己的空白门店用 `npm run start:local`。完整用法、模型连接、验证与边界见 [本轮交付说明](DELIVERY.zh-CN.md)。本次未更新旧服务器。
 
 已于 2026-10-14 部署隔离服务器演示：[运营工作台](http://107.151.246.46:8088/admin)。运行模式仍为 DEMO / file-dev / 离线 AI、真实外发关闭；随机演示密码由负责人持有。目录、服务、直连上传方式、验证与已知边界见 [服务器部署手册](docs/SERVER_DEPLOYMENT.md)。
@@ -21,7 +23,7 @@ Windows 也可以双击 `START-DEMO.cmd`；macOS/Linux 可执行 `sh START-DEMO.
 
 | 入口 | 路径 | 演示账号 |
 |---|---|---|
-| 运营工作台 / A 首页 + B 编排 | `http://127.0.0.1:3000/admin` | `owner@demo.adda.local` |
+| 店长助理（概览、任务、数据、审批、内容、校园、会员、顾客声音、门店资料） | `http://127.0.0.1:3000/assistant` | `owner@demo.adda.local` |
 | 本地语言审核 | `http://127.0.0.1:3000/review` | `reviewer@demo.adda.local` |
 | 收银与现场核验 | `http://127.0.0.1:3000/staff` | `cashier@demo.adda.local` |
 | 顾客 H5 | 活动中创建的 `/s/<门店>/c/<来源令牌>` | 不使用运营账号；顾客持独立访问令牌 |

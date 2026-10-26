@@ -1,0 +1,61 @@
+/** Single-column surfaces from the v4 draft: cashier desk, language review, consumer H5. */
+
+const surfaceTop = `
+.surface-top{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:18px 24px;border-bottom:1px solid var(--line);background:var(--white)}
+.surface-top a.brand{font-size:18px;font-weight:800;letter-spacing:-.8px;color:var(--green)}
+.surface-top .r{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:flex-end;font-size:12px;color:var(--ink-3)}
+.surface-top select{border:0;background:none;font-size:12px;color:var(--ink-3);cursor:pointer;max-width:200px}
+.page-title{font-size:26px;font-weight:700;letter-spacing:-1px;margin-bottom:4px}
+.page-sub{font-size:12px;color:var(--ink-4);letter-spacing:.3px;margin-bottom:32px}
+`;
+
+export const staffCss = surfaceTop + `
+body{background:var(--canvas)}
+.desk{max-width:560px;margin:0 auto;padding:40px 20px 64px}
+.upload{display:block;border:1px dashed var(--line);border-radius:var(--r);padding:22px;text-align:center;cursor:pointer;color:var(--ink-4);font-size:13px;background:var(--white);transition:border-color .1s,color .1s}
+.upload:hover{border-color:var(--ink);color:var(--ink)}
+.upload input{display:block;margin:10px auto 0;font-size:12px}
+.result{margin-top:14px}
+`;
+
+export const reviewCss = surfaceTop + `
+body{background:var(--canvas)}
+.review{max-width:760px;margin:0 auto;padding:40px 20px 64px}
+.ri{background:var(--white);border:1px solid var(--line);border-radius:var(--r);margin-bottom:12px;overflow:hidden}
+.ri-h{padding:16px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.ri-h b{display:block;font-size:14px;font-weight:600}
+.ri-h small{display:block;font-size:11px;color:var(--ink-4);margin-top:3px}
+`;
+
+export const consumerCss = `
+body{background:var(--canvas)}
+.cons{max-width:440px;margin:0 auto;background:var(--white);min-height:100vh}
+.hero{background:var(--green);padding:40px 28px 36px;position:relative;overflow:hidden;color:var(--white)}
+.hero::before{content:'';position:absolute;right:-40px;top:-40px;width:200px;height:200px;border-radius:50%;background:rgba(255,255,255,.05)}
+.hero::after{content:'';position:absolute;right:24px;bottom:-60px;width:140px;height:140px;border-radius:50%;background:rgba(232,192,0,.1)}
+.hero-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;position:relative;z-index:1}
+.hero-brand b{display:block;font-size:44px;font-weight:900;letter-spacing:-2px;line-height:1}
+.hero-brand small{display:block;font-size:10px;color:rgba(255,255,255,.5);letter-spacing:2.5px;text-transform:uppercase;margin-top:8px}
+.hero .lang-switch{position:relative;z-index:1;background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.22)}
+.hero .lang-switch button{color:rgba(255,255,255,.78)}
+.hero .lang-switch button[aria-pressed=true]{background:var(--white);color:var(--green)}
+.hero h1{font-size:24px;font-weight:700;line-height:1.3;letter-spacing:-.5px;margin-top:26px;position:relative;z-index:1;overflow-wrap:anywhere}
+.hero h1 em{font-style:normal;color:var(--yellow-b)}
+.hero p{font-size:13px;color:rgba(255,255,255,.72);margin-top:10px;line-height:1.7;position:relative;z-index:1}
+.source{display:inline-flex;align-items:center;gap:6px;margin-top:18px;background:rgba(255,255,255,.1);color:rgba(255,255,255,.75);font-size:11px;letter-spacing:.4px;padding:5px 12px;border-radius:20px;position:relative;z-index:1}
+.endorse{font-size:10px;color:rgba(255,255,255,.4);margin-top:14px;letter-spacing:.4px;position:relative;z-index:1}
+.cons-b{padding:26px 24px 48px}
+.offer{background:var(--green-l);border-radius:var(--r);padding:22px;margin-bottom:24px}
+.offer .label{color:var(--green-m);margin-bottom:8px}
+.offer h2{font-size:20px;font-weight:800;letter-spacing:-.5px;color:var(--green);margin-bottom:6px}
+.offer p{font-size:13px;color:var(--ink-2);line-height:1.55}
+.offer .btn{margin-top:16px}
+.copy{border-top:1px solid var(--line);padding:18px 0}
+.copy h3{font-size:15px;font-weight:700;margin-bottom:6px}
+.cons-b h2.sect{font-size:16px;font-weight:700;letter-spacing:-.4px;margin:6px 0 18px}
+.consent{background:var(--canvas);border-radius:var(--r);padding:12px 14px;font-size:12px;color:var(--ink-3);line-height:1.6;margin-bottom:12px}
+.coupon{border:1px dashed var(--green-m);border-radius:var(--r);padding:20px;text-align:center;margin:18px 0}
+.coupon b{display:block;font-family:var(--mono);font-size:17px;letter-spacing:1px;line-height:1.5;color:var(--green);margin:8px 0;overflow-wrap:anywhere;word-break:break-all}
+.foot{font-size:11px;color:var(--ink-4);padding:24px 0 0;border-top:1px solid var(--line);margin-top:28px;line-height:1.7}
+.foot button{font-size:11px}
+`;

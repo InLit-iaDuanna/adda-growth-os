@@ -1,0 +1,53 @@
+{
+  "goal": "ui_v2_2026_10_27",
+  "date": "2026-10-27",
+  "node": "v22.22.0",
+  "synthetic_only": true,
+  "external_writes_enabled": false,
+  "real_model_tested": false,
+  "commands": [
+    {
+      "command": "npm run lint",
+      "exit_code": 0
+    },
+    {
+      "command": "npm run typecheck",
+      "exit_code": 0
+    },
+    {
+      "command": "npm run build",
+      "exit_code": 0
+    },
+    {
+      "command": "rm -rf dist && npm test",
+      "exit_code": 0,
+      "tests": 176,
+      "passed": 176,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "command": "python3 tests/browser_v2.py",
+      "exit_code": 0,
+      "checks": 17,
+      "evidence": "browser-checks.json",
+      "page_errors": 0,
+      "csp_violations": 0
+    }
+  ],
+  "known_limits": [
+    "Bengali interface strings are operator translations pending native local-review sign-off",
+    "Daily-report narrative text is produced by the server's deterministic router in Chinese and does not follow the UI language",
+    "Legacy control-run orchestration screen removed from the UI; /api/control/runs remains and is covered by API tests",
+    "Not deployed to the demo server in this checkpoint"
+  ],
+  "code_review": {
+    "reviewer": "independent read-only review agent",
+    "findings": {
+      "high": 3,
+      "medium": 4,
+      "low": 5
+    },
+    "status": "all fixed and covered by tests"
+  }
+}

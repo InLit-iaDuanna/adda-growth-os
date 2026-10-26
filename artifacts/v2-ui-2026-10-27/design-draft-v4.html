@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ADDA</title>
+<style>
+:root {
+  --black:   #1a3320;  /* 墨绿黑，不是纯黑 */
+  --gray-1:  #243d2a;
+  --gray-2:  #3d5c44;
+  --gray-3:  #6b8a70;
+  --gray-4:  #9db8a0;
+  --gray-5:  #dce9de;
+  --gray-6:  #f0f6f1;
+  --white:   #ffffff;
+  --green:   #0f4a1a;  /* 深墨绿 */
+  --green-m: #1a6628;  /* 中墨绿 */
+  --green-l: #e2f0e4;
+  --yellow:  #c8a800;
+  --yellow-b:#e8c000;  /* 品牌黄，饱满 */
+  --yellow-l:#fdf5cc;
+  --r:       3px;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 14px; -webkit-font-smoothing: antialiased; }
+body {
+  font-family: -apple-system, 'Inter', 'Segoe UI', sans-serif;
+  background: var(--white);
+  color: var(--black);
+}
+
+/* ── Preview bar ── */
+.pv {
+  position: fixed; inset: 0 0 auto 0; z-index: 999;
+  height: 40px; background: var(--black);
+  display: flex; align-items: center; padding: 0 20px; gap: 4px;
+}
+.pv-label { color: #555; font-size: 11px; margin-right: 8px; letter-spacing: .5px; }
+.pv-btn {
+  font-size: 12px; padding: 5px 14px; border-radius: 20px;
+  border: 1px solid #333; background: none; color: #888;
+  cursor: pointer; transition: all .15s;
+}
+.pv-btn:hover { border-color: #666; color: #ccc; }
+.pv-btn.on { border-color: var(--yellow); color: var(--yellow); background: rgba(212,172,0,.08); }
+
+.sec { display: none; min-height: 100vh; padding-top: 40px; }
+.sec.on { display: block; }
+
+/* ══════════════════════════════
+   /assistant
+══════════════════════════════ */
+.layout {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  min-height: calc(100vh - 40px);
+}
+
+/* Sidebar */
+.nav {
+  border-right: 1px solid var(--gray-5);
+  display: flex; flex-direction: column;
+  background: var(--white);
+  position: sticky; top: 40px; height: calc(100vh - 40px); overflow: auto;
+}
+.nav-logo {
+  padding: 28px 24px 24px;
+  border-bottom: 1px solid var(--gray-5);
+}
+.nav-logo-name {
+  font-size: 20px; font-weight: 700; letter-spacing: -1px; color: var(--black);
+}
+.nav-logo-sub {
+  font-size: 11px; color: var(--gray-4); margin-top: 3px; letter-spacing: .3px;
+}
+.nav-links { padding: 20px 0; flex: 1; }
+.nav-section-label {
+  font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase;
+  color: var(--gray-4); padding: 0 24px; margin-bottom: 2px; margin-top: 18px;
+}
+.nav-section-label:first-child { margin-top: 0; }
+.nl {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 24px; font-size: 13px; color: var(--gray-2);
+  cursor: pointer; transition: color .1s; border-left: 2px solid transparent;
+}
+.nl:hover { color: var(--black); }
+.nl.on {
+  color: var(--black); font-weight: 600;
+  border-left-color: var(--black);
+  background: var(--gray-6);
+}
+.nl-badge {
+  font-size: 10px; font-weight: 600; color: var(--white);
+  background: var(--black); padding: 1px 6px; border-radius: 10px;
+}
+.nav-footer {
+  padding: 18px 24px 22px;
+  border-top: 1px solid var(--gray-5);
+}
+.nav-user-name { font-size: 13px; font-weight: 600; }
+.nav-user-role { font-size: 11px; color: var(--gray-4); margin-top: 2px; }
+
+/* Main area */
+.main { background: var(--gray-6); overflow: auto; }
+.topbar {
+  position: sticky; top: 0; z-index: 10;
+  background: var(--white); border-bottom: 1px solid var(--gray-5);
+  height: 52px; padding: 0 32px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.topbar-title { font-size: 15px; font-weight: 600; letter-spacing: -.3px; }
+.topbar-date { font-size: 12px; color: var(--gray-4); }
+.btn {
+  font-size: 13px; font-weight: 600; cursor: pointer; border: none;
+  padding: 8px 18px; border-radius: var(--r); display: inline-flex;
+  align-items: center; gap: 6px; transition: opacity .12s; line-height: 1;
+}
+.btn:hover { opacity: .82; }
+.btn-black { background: var(--black); color: var(--white); }
+.btn-yellow { background: var(--yellow); color: var(--white); }
+.btn-ghost { background: var(--white); color: var(--gray-2); border: 1px solid var(--gray-5); }
+
+.content { padding: 28px 32px; max-width: 960px; }
+
+/* Stats */
+.stats {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  gap: 12px; margin-bottom: 24px;
+}
+.stat {
+  background: var(--white); border: 1px solid var(--gray-5);
+  border-radius: var(--r); padding: 20px 22px;
+}
+.stat-label { font-size: 11px; color: var(--gray-4); letter-spacing: .3px; margin-bottom: 10px; }
+.stat-value {
+  font-size: 28px; font-weight: 700; letter-spacing: -1.5px; line-height: 1;
+  color: var(--black);
+}
+.stat-value .u { font-size: 13px; font-weight: 400; color: var(--gray-4); letter-spacing: 0; margin-left: 2px; }
+.stat-delta { font-size: 11px; margin-top: 8px; color: var(--gray-4); }
+.stat-delta.up { color: var(--green); }
+.stat-delta.warn { color: var(--yellow); }
+
+/* Report block */
+.report {
+  background: var(--white); border: 1px solid var(--gray-5);
+  border-radius: var(--r); margin-bottom: 20px; overflow: hidden;
+}
+.rpt-head {
+  padding: 22px 28px 18px;
+  border-bottom: 1px solid var(--gray-5);
+  display: flex; justify-content: space-between; align-items: flex-start;
+}
+.rpt-head-title { font-size: 16px; font-weight: 700; letter-spacing: -.4px; }
+.rpt-head-sub { font-size: 12px; color: var(--gray-4); margin-top: 4px; }
+.badge {
+  font-size: 10px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase;
+  padding: 4px 10px; border-radius: 2px; flex-shrink: 0;
+}
+.badge-draft { background: var(--yellow-l); color: var(--yellow); }
+.badge-ok    { background: var(--green-l); color: var(--green); }
+
+.rpt-sec { padding: 18px 28px; border-bottom: 1px solid var(--gray-5); }
+.rpt-sec:last-child { border-bottom: none; }
+.rpt-sec-title {
+  font-size: 10px; letter-spacing: 1.8px; text-transform: uppercase;
+  color: var(--gray-4); margin-bottom: 14px;
+}
+
+.obs { display: flex; gap: 14px; padding: 9px 0;
+  border-bottom: 1px solid var(--gray-5); font-size: 13px; line-height: 1.6; }
+.obs:last-child { border-bottom: none; padding-bottom: 0; }
+.obs-key {
+  font-size: 10px; font-weight: 700; letter-spacing: .3px;
+  font-family: 'SF Mono', 'Cascadia Mono', monospace;
+  color: var(--green); background: var(--green-l);
+  padding: 2px 8px; border-radius: 2px; white-space: nowrap;
+  flex-shrink: 0; align-self: flex-start; margin-top: 3px; cursor: default;
+}
+.obs-key:hover { background: var(--green); color: var(--white); }
+
+.hyp { display: flex; gap: 14px; padding: 9px 0;
+  border-bottom: 1px solid var(--gray-5); font-size: 13px; line-height: 1.6; }
+.hyp:last-child { border-bottom: none; }
+.hyp-n {
+  font-size: 10px; font-weight: 700; color: var(--gray-4);
+  width: 22px; flex-shrink: 0; margin-top: 4px; letter-spacing: .3px;
+}
+
+.todo { display: flex; justify-content: space-between; align-items: flex-start;
+  gap: 16px; padding: 13px 0; border-bottom: 1px solid var(--gray-5); }
+.todo:last-child { border-bottom: none; padding-bottom: 0; }
+.todo-l { flex: 1; }
+.todo-title { font-size: 13px; font-weight: 600; margin-bottom: 5px; }
+.todo-meta { font-size: 11px; color: var(--gray-4); display: flex; flex-wrap: wrap; gap: 14px; }
+.pchip {
+  font-size: 10px; font-weight: 800; letter-spacing: .5px;
+  padding: 3px 9px; border-radius: 2px; flex-shrink: 0; align-self: flex-start;
+}
+.p1 { background: var(--black); color: var(--yellow); }
+.p2 { background: var(--gray-6); color: var(--gray-2); }
+.p3 { background: var(--gray-6); color: var(--gray-3); }
+
+/* Compose */
+.compose {
+  background: var(--white); border: 1px solid var(--gray-5);
+  border-radius: var(--r); padding: 22px 26px; margin-bottom: 20px;
+}
+.compose-label {
+  font-size: 11px; letter-spacing: 1px; text-transform: uppercase;
+  color: var(--gray-4); margin-bottom: 10px;
+}
+.compose-ta {
+  width: 100%; border: 1px solid var(--gray-5); border-radius: var(--r);
+  padding: 12px 14px; font-size: 14px; color: var(--black);
+  background: var(--gray-6); resize: none; outline: none; font-family: inherit;
+  line-height: 1.6;
+}
+.compose-ta:focus { border-color: var(--black); background: var(--white); }
+.compose-ta::placeholder { color: var(--gray-4); }
+.chips { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.chip {
+  font-size: 11px; padding: 4px 11px; border-radius: 20px;
+  border: 1px solid var(--gray-5); color: var(--gray-3); cursor: pointer;
+  transition: all .1s;
+}
+.chip.on, .chip:hover {
+  border-color: var(--black); color: var(--black);
+}
+.compose-row { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+.compose-hint { font-size: 11px; color: var(--gray-4); margin-left: auto; }
+
+/* Task cards */
+.tl-head {
+  display: flex; justify-content: space-between; align-items: baseline;
+  margin-bottom: 14px;
+}
+.tl-head-title { font-size: 14px; font-weight: 600; }
+.tc {
+  background: var(--white); border: 1px solid var(--gray-5);
+  border-radius: var(--r); padding: 16px 22px; margin-bottom: 8px;
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;
+  cursor: pointer; transition: border-color .1s;
+}
+.tc:hover { border-color: var(--black); }
+.tc-l { flex: 1; }
+.tc-title { font-size: 13px; font-weight: 600; margin-bottom: 3px; letter-spacing: -.2px; }
+.tc-goal {
+  font-size: 12px; color: var(--gray-3); margin-bottom: 8px; line-height: 1.5;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.tc-meta { font-size: 11px; color: var(--gray-4); display: flex; gap: 12px; }
+.spill {
+  font-size: 10px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase;
+  padding: 3px 9px; border-radius: 2px; flex-shrink: 0; align-self: flex-start;
+}
+.s-ready { background: var(--green-l); color: var(--green); }
+.s-run   { background: var(--yellow-l); color: var(--yellow); }
+.s-fail  { background: #fde8e8; color: #c0392b; }
+.s-q     { background: var(--gray-6); color: var(--gray-3); }
+
+/* ══════════════════════════════
+   /staff
+══════════════════════════════ */
+.staff-wrap { max-width: 520px; margin: 0 auto; padding: 48px 20px; }
+.pg-title { font-size: 26px; font-weight: 700; letter-spacing: -1px; margin-bottom: 4px; }
+.pg-sub   { font-size: 12px; color: var(--gray-4); letter-spacing: .3px; margin-bottom: 36px; }
+.card {
+  background: var(--white); border: 1px solid var(--gray-5);
+  border-radius: var(--r); padding: 24px; margin-bottom: 12px;
+}
+.card-title { font-size: 13px; font-weight: 700; margin-bottom: 18px; }
+.fld { margin-bottom: 14px; }
+.fld label {
+  font-size: 10px; letter-spacing: .8px; text-transform: uppercase;
+  color: var(--gray-4); display: block; margin-bottom: 5px;
+}
+.fld input {
+  width: 100%; padding: 10px 12px;
+  border: 1px solid var(--gray-5); border-radius: var(--r);
+  font-size: 14px; color: var(--black); background: var(--gray-6);
+  outline: none; font-family: inherit; transition: border-color .1s;
+}
+.fld input:focus { border-color: var(--black); background: var(--white); }
+.fld input::placeholder { color: var(--gray-4); }
+.act { display: flex; gap: 8px; margin-top: 4px; }
+.upload-area {
+  border: 1px dashed var(--gray-5); border-radius: var(--r);
+  padding: 24px; text-align: center; cursor: pointer; transition: border-color .1s;
+  color: var(--gray-4); font-size: 13px;
+}
+.upload-area:hover { border-color: var(--black); color: var(--black); }
+
+/* ══════════════════════════════
+   /review
+══════════════════════════════ */
+.review-wrap { max-width: 700px; margin: 0 auto; padding: 48px 20px; }
+.notice {
+  background: var(--yellow-l); border-left: 3px solid var(--yellow);
+  padding: 12px 16px; font-size: 12px; color: #7a6000; margin-bottom: 24px;
+  border-radius: 0 var(--r) var(--r) 0;
+}
+.ri { background: var(--white); border: 1px solid var(--gray-5);
+  border-radius: var(--r); margin-bottom: 12px; overflow: hidden; }
+.ri-head {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--gray-5);
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+}
+.ri-name { font-size: 14px; font-weight: 600; }
+.ri-meta { font-size: 11px; color: var(--gray-4); margin-top: 3px; }
+.lang-tabs { display: flex; border-bottom: 1px solid var(--gray-5); }
+.lt {
+  font-size: 12px; font-weight: 600; padding: 10px 18px; cursor: pointer;
+  color: var(--gray-3); border-bottom: 2px solid transparent; transition: all .1s;
+}
+.lt:hover { color: var(--black); }
+.lt.on { color: var(--black); border-bottom-color: var(--black); }
+.ri-body { padding: 20px; }
+.ri-text { font-size: 14px; line-height: 1.8; white-space: pre-wrap; }
+.ri-acts { display: flex; gap: 8px; margin-top: 16px; }
+
+/* ══════════════════════════════
+   /s/:token consumer H5
+══════════════════════════════ */
+.cons-wrap {
+  max-width: 420px; margin: 0 auto; background: var(--white);
+  min-height: calc(100vh - 40px);
+}
+.cons-hero {
+  background: var(--green); padding: 48px 28px 40px;
+  position: relative; overflow: hidden;
+}
+/* decorative leaf shapes */
+.cons-hero::before {
+  content: '';
+  position: absolute; right: -40px; top: -40px;
+  width: 200px; height: 200px; border-radius: 50%;
+  background: rgba(255,255,255,.04);
+}
+.cons-hero::after {
+  content: '';
+  position: absolute; right: 20px; bottom: -60px;
+  width: 140px; height: 140px; border-radius: 50%;
+  background: rgba(232,192,0,.08);
+}
+.cons-brand-row { display: flex; align-items: flex-end; gap: 10px; margin-bottom: 6px; }
+.cons-adda {
+  font-size: 48px; font-weight: 900; color: var(--white);
+  letter-spacing: -2px; line-height: 1;
+}
+.cons-logo-leaf {
+  width: 32px; height: 32px; margin-bottom: 6px;
+  background: var(--yellow-b);
+  clip-path: ellipse(50% 70% at 50% 60%);
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  position: relative;
+}
+.cons-sub {
+  font-size: 10px; color: rgba(255,255,255,.4);
+  letter-spacing: 2.5px; text-transform: uppercase; margin-bottom: 24px;
+}
+.cons-tagline {
+  font-size: 24px; font-weight: 700; color: var(--white);
+  line-height: 1.3; letter-spacing: -.5px;
+}
+.cons-tagline em { font-style: normal; color: var(--yellow-b); }
+.cons-source-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin-top: 20px;
+  background: rgba(255,255,255,.1);
+  color: rgba(255,255,255,.6);
+  font-size: 11px; letter-spacing: .5px;
+  padding: 5px 12px; border-radius: 20px;
+}
+.cons-body { padding: 28px; }
+.cons-offer {
+  background: var(--green-l);
+  border: 1px solid var(--gray-5);
+  border-radius: var(--r); padding: 22px; margin-bottom: 28px;
+}
+.cons-offer-eyebrow {
+  font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase;
+  color: var(--green-m); font-weight: 700; margin-bottom: 8px;
+}
+.cons-offer-title {
+  font-size: 20px; font-weight: 800; letter-spacing: -.5px;
+  margin-bottom: 6px; color: var(--green);
+}
+.cons-offer-body { font-size: 13px; color: var(--gray-2); line-height: 1.5; }
+.cons-cta {
+  display: inline-block; margin-top: 16px;
+  background: var(--green); color: var(--white);
+  font-size: 13px; font-weight: 700;
+  padding: 11px 26px; border-radius: var(--r); cursor: pointer;
+  letter-spacing: -.2px;
+}
+.cons-cta:hover { background: var(--green-m); }
+.cons-reg-title { font-size: 16px; font-weight: 700; letter-spacing: -.4px; margin-bottom: 18px; }
+.consent-box {
+  background: var(--gray-6); border-radius: var(--r);
+  padding: 12px 14px; font-size: 12px; color: var(--gray-3);
+  line-height: 1.6; margin-bottom: 12px;
+}
+.agree-row {
+  display: flex; gap: 8px; align-items: flex-start;
+  font-size: 12px; color: var(--gray-3); margin-bottom: 20px; cursor: pointer;
+}
+</style>
+</head>
+<body>
+
+<div class="pv">
+  <span class="pv-label">ADDA v2.0</span>
+  <button class="pv-btn on" onclick="sw('a',this)">店长助理</button>
+  <button class="pv-btn"    onclick="sw('s',this)">收银台</button>
+  <button class="pv-btn"    onclick="sw('r',this)">语言复核</button>
+  <button class="pv-btn"    onclick="sw('c',this)">顾客H5</button>
+</div>
+
+<!-- ══ /assistant ══ -->
+<div id="p-a" class="sec on">
+<div class="layout">
+
+  <nav class="nav">
+    <div class="nav-logo">
+      <div class="nav-logo-name">ADDA</div>
+      <div class="nav-logo-sub">Milk Tea · Coffee</div>
+    </div>
+    <div class="nav-links">
+      <div class="nav-section-label">Today</div>
+      <div class="nl on">Overview <span class="nl-badge">3</span></div>
+      <div class="nl">Tasks</div>
+      <div class="nl">Metrics</div>
+      <div class="nav-section-label">Operations</div>
+      <div class="nl">Approvals <span class="nl-badge">2</span></div>
+      <div class="nl">Content</div>
+      <div class="nl">Campus</div>
+      <div class="nl">Members</div>
+      <div class="nl">Reviews</div>
+      <div class="nav-section-label">Store</div>
+      <div class="nl">Settings</div>
+    </div>
+    <div class="nav-footer">
+      <div class="nav-user-name">李店长</div>
+      <div class="nav-user-role">Owner · DEMO</div>
+    </div>
+  </nav>
+
+  <div class="main">
+    <div class="topbar">
+      <div>
+        <div class="topbar-title">Oct 27, 2026</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px">
+        <span class="topbar-date">ADDA Dhaka University</span>
+        <button class="btn btn-black">+ New task</button>
+      </div>
+    </div>
+
+    <div class="content">
+
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-label">Net revenue</div>
+          <div class="stat-value">4,280<span class="u"> BDT</span></div>
+          <div class="stat-delta up">+12% vs yesterday</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Orders</div>
+          <div class="stat-value">38</div>
+          <div class="stat-delta up">+5 today</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">New members</div>
+          <div class="stat-value">7</div>
+          <div class="stat-delta">Registered today</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">30-day retention</div>
+          <div class="stat-value" style="font-size:17px;font-weight:500;color:var(--gray-4);letter-spacing:0">Not yet available</div>
+          <div class="stat-delta warn">Cohort not mature</div>
+        </div>
+      </div>
+
+      <div class="report">
+        <div class="rpt-head">
+          <div>
+            <div class="rpt-head-title">Daily Report · Oct 27</div>
+            <div class="rpt-head-sub">Agent draft · all figures traceable · pending review</div>
+          </div>
+          <span class="badge badge-draft">Draft</span>
+        </div>
+
+        <div class="rpt-sec">
+          <div class="rpt-sec-title">Observations</div>
+          <div class="obs">
+            <span class="obs-key" title="net_revenue_minor · as_of 10:00 · verified">net_revenue</span>
+            <span>Revenue at 10:00 reached 4,280 BDT, up 12% on the same time yesterday. Orders peaked 08:30–09:30, coinciding with morning lectures ending.</span>
+          </div>
+          <div class="obs">
+            <span class="obs-key" title="member_new_count · as_of 10:00 · verified">member_new</span>
+            <span>7 new members registered today. 5 arrived via campus source code CMP_CAMPUS_01 — the current activation is tracking well.</span>
+          </div>
+          <div class="obs">
+            <span class="obs-key" title="retention_30d · quality: provisional">retention_30d</span>
+            <span>30-day cohort not yet mature (earliest first purchase was 18 days ago). Marked provisional — excluded from conclusions.</span>
+          </div>
+        </div>
+
+        <div class="rpt-sec">
+          <div class="rpt-sec-title">Hypotheses</div>
+          <div class="hyp">
+            <span class="hyp-n">H1</span>
+            <span>Peak traffic follows the 08:00 lecture end. A WhatsApp message sent before 08:00 may lift morning-peak conversion. Needs marketing consent data to validate.</span>
+          </div>
+          <div class="hyp">
+            <span class="hyp-n">H2</span>
+            <span>Campus source codes drove 71% of today's new members. Widening partner society coverage could improve first-week conversion. Needs campaign budget and society approval.</span>
+          </div>
+        </div>
+
+        <div class="rpt-sec">
+          <div class="rpt-sec-title">Priority tasks · max 3</div>
+          <div class="todo">
+            <div class="todo-l">
+              <div class="todo-title">Approve this week's campus campaign content</div>
+              <div class="todo-meta"><span>Due Oct 28</span><span>Owner: 李店长</span><span>Target: member_new_count</span></div>
+            </div>
+            <span class="pchip p1">P1</span>
+          </div>
+          <div class="todo">
+            <div class="todo-l">
+              <div class="todo-title">Import yesterday's POS order file</div>
+              <div class="todo-meta"><span>Due today</span><span>Owner: 李店长</span><span>Target: qualified_order_count</span></div>
+            </div>
+            <span class="pchip p2">P2</span>
+          </div>
+          <div class="todo">
+            <div class="todo-l">
+              <div class="todo-title">Bengali local review — new-product copy</div>
+              <div class="todo-meta"><span>Due Oct 29</span><span>Owner: Reviewer</span><span>BN version pending sign-off</span></div>
+            </div>
+            <span class="pchip p3">P3</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="compose">
+        <div class="compose-label">New task</div>
+        <textarea class="compose-ta" rows="3" placeholder="What do you want to do today? A post, a campaign plan, a sales analysis…"></textarea>
+        <div class="chips">
+          <span class="chip on">Auto-detect</span>
+          <span class="chip">Copy</span>
+          <span class="chip">Campaign</span>
+          <span class="chip">Analysis</span>
+          <span class="chip">Daily report</span>
+        </div>
+        <div class="compose-row">
+          <button class="btn btn-black">Generate draft</button>
+          <button class="btn btn-ghost">Save</button>
+          <span class="compose-hint">Agent drafts — you confirm before anything goes live</span>
+        </div>
+      </div>
+
+      <div class="tl-head">
+        <div class="tl-head-title">Recent tasks</div>
+        <button class="btn btn-ghost" style="font-size:11px;padding:5px 12px">View all</button>
+      </div>
+      <div class="tc">
+        <div class="tc-l">
+          <div class="tc-title">Campus post — Mango Pearl Milk Tea · EN + BN</div>
+          <div class="tc-goal">Write a post for Dhaka University students about the new Mango Pearl Milk Tea, English and Bengali, for this Friday's event…</div>
+          <div class="tc-meta"><span>Copy</span><span>Today 09:42</span><span>EN · BN</span></div>
+        </div>
+        <span class="spill s-ready">Ready</span>
+      </div>
+      <div class="tc">
+        <div class="tc-l">
+          <div class="tc-title">Yesterday's sales analysis</div>
+          <div class="tc-goal">Analyse yesterday's revenue, morning peak and campus-source order share…</div>
+          <div class="tc-meta"><span>Analysis</span><span>Yesterday 20:15</span></div>
+        </div>
+        <span class="spill s-ready">Ready</span>
+      </div>
+      <div class="tc">
+        <div class="tc-l">
+          <div class="tc-title">Friday Happy Hour campaign plan</div>
+          <div class="tc-goal">Plan a Happy Hour next Friday 15:00–18:00…</div>
+          <div class="tc-meta"><span>Campaign</span><span>Yesterday 15:30</span></div>
+        </div>
+        <span class="spill s-run">Generating</span>
+      </div>
+
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ══ /staff ══ -->
+<div id="p-s" class="sec">
+<div class="staff-wrap">
+  <div class="pg-title">ADDA</div>
+  <div class="pg-sub">Cashier · Dhaka University Store</div>
+
+  <div class="card">
+    <div class="card-title">Verify voucher / check-in</div>
+    <div class="fld">
+      <label>Source code or voucher</label>
+      <input type="text" placeholder="Scan or enter manually…">
+    </div>
+    <div class="act">
+      <button class="btn btn-black">Verify</button>
+      <button class="btn btn-ghost">Clear</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Link POS order</div>
+    <div class="fld">
+      <label>POS order ID</label>
+      <input type="text" placeholder="Order number from the POS system">
+    </div>
+    <div class="fld">
+      <label>Source code (optional)</label>
+      <input type="text" placeholder="Link to a verified campaign source">
+    </div>
+    <div class="act">
+      <button class="btn btn-black">Record</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Import POS CSV</div>
+    <p style="font-size:12px;color:var(--gray-4);margin-bottom:14px;line-height:1.6">Three columns: <code style="background:var(--gray-6);padding:1px 5px;border-radius:2px">order_id, paid_at, amount</code></p>
+    <div class="upload-area">Drop CSV file here, or click to choose</div>
+  </div>
+</div>
+</div>
+
+<!-- ══ /review ══ -->
+<div id="p-r" class="sec">
+<div class="review-wrap">
+  <div class="pg-title">Language Review</div>
+  <div class="pg-sub" style="margin-bottom:24px">ADDA · Authorised reviewers only</div>
+
+  <div class="notice">
+    Bengali (BN) content requires human sign-off before export or publication. Unapproved variants are blocked at export.
+  </div>
+
+  <div class="ri">
+    <div class="ri-head">
+      <div>
+        <div class="ri-name">Campus post — Mango Pearl Milk Tea</div>
+        <div class="ri-meta">Agent · Oct 27, 09:42 · v3</div>
+      </div>
+      <span class="spill s-run">Pending</span>
+    </div>
+    <div class="lang-tabs">
+      <div class="lt on">EN</div>
+      <div class="lt">BN ⚠</div>
+      <div class="lt">ZH</div>
+    </div>
+    <div class="ri-body">
+      <div class="ri-text">Hey ADDA fam at Dhaka University!
+
+This Friday, grab our NEW Mango Pearl Milk Tea — creamy, fruity, and full of sunshine vibes ☀️
+
+Show this post at the counter and get 10% off your first cup.
+
+Good Drinks · Better Adda ♡</div>
+      <div class="ri-acts">
+        <button class="btn btn-black">Approve this version</button>
+        <button class="btn btn-ghost">Request changes</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="ri">
+    <div class="ri-head">
+      <div>
+        <div class="ri-name">Member welcome message</div>
+        <div class="ri-meta">Agent · Oct 26, 16:20 · v1</div>
+      </div>
+      <span class="spill s-q">Queued</span>
+    </div>
+    <div class="lang-tabs">
+      <div class="lt">EN</div>
+      <div class="lt on">BN ⚠</div>
+      <div class="lt">ZH</div>
+    </div>
+    <div class="ri-body">
+      <div class="ri-text" style="font-size:15px;line-height:2">আমাদের ADDA পরিবারে আপনাকে স্বাগতম!
+
+আপনার প্রথম ADDA পানীয়তে ১০% ছাড় পেতে এখনই অর্ডার করুন।
+
+Good Drinks · Better Adda ♡</div>
+      <div class="ri-acts">
+        <button class="btn btn-black">Approve this version</button>
+        <button class="btn btn-ghost">Request changes</button>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ══ /s/:token consumer ══ -->
+<div id="p-c" class="sec">
+<div class="cons-wrap">
+  <div class="cons-hero">
+    <div class="cons-brand-row">
+      <div class="cons-adda">ADDA</div>
+    </div>
+    <div class="cons-sub">Milk Tea · Coffee</div>
+    <div class="cons-tagline">
+      Good Drinks,<br><em>Better Adda</em> ♡
+    </div>
+    <div class="cons-source-chip">
+      <span>📍</span> Dhaka University · Campus Partner
+    </div>
+  </div>
+  <div class="cons-body">
+    <div class="cons-offer">
+      <div class="cons-offer-eyebrow">Exclusive offer</div>
+      <div class="cons-offer-title">10% off your first cup</div>
+      <div class="cons-offer-body">For new members who register through this link. One use per person. Redeem in store with your voucher code.</div>
+      <div class="cons-cta">Claim voucher</div>
+    </div>
+
+    <div class="cons-reg-title">Join ADDA</div>
+    <div class="fld">
+      <label>Phone / WhatsApp</label>
+      <input type="tel" placeholder="+880 …">
+    </div>
+    <div class="fld">
+      <label>Name (optional)</label>
+      <input type="text" placeholder="Your name">
+    </div>
+    <div class="consent-box">
+      By registering you agree to receive order notifications from ADDA. Marketing messages require a separate opt-in and can be withdrawn at any time.
+    </div>
+    <label class="agree-row">
+      <input type="checkbox" style="margin-top:2px;flex-shrink:0">
+      I agree to receive ADDA promotions and event updates
+    </label>
+    <button class="btn btn-black" style="width:100%;justify-content:center;padding:12px;background:var(--green)">Register &amp; claim voucher</button>
+  </div>
+</div>
+</div>
+
+<script>
+function sw(p, el) {
+  document.querySelectorAll('.sec').forEach(s => s.classList.remove('on'));
+  document.querySelectorAll('.pv-btn').forEach(b => b.classList.remove('on'));
+  document.getElementById('p-' + p).classList.add('on');
+  el.classList.add('on');
+}
+document.querySelectorAll('.nl').forEach(n => {
+  n.addEventListener('click', () => {
+    document.querySelectorAll('.nl').forEach(x => x.classList.remove('on'));
+    n.classList.add('on');
+  });
+});
+</script>
+</body>
+</html>
