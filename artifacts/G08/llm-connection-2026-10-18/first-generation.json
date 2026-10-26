@@ -1,0 +1,23 @@
+{
+  "recordedAt": "2026-10-18T09:31:55.900Z",
+  "taskId": "35a39c93-f6b2-414b-99f4-231b9a3168e7",
+  "campaignId": "bb52abda-d765-4f61-b91a-d1a5f7af35b6",
+  "taskVersion": 3,
+  "provider": "compatible:gpt-6.1-sol",
+  "status": "ready",
+  "revisionId": "4119700a-8f07-4271-834a-1f0a08cfd566",
+  "contentHash": "c3e82ae957ec732f72027319b99e08830d87f20b24e256a6eeecf36777cf8535",
+  "variants": [
+    {
+      "locale": "en",
+      "title": "Study Break with Synthetic tea",
+      "caption": "Exam week calls for a little adda. Enjoy a Synthetic tea for BDT 100.00 and make your afternoon study break a shared moment.",
+      "cta": "Take your Study Break with Synthetic tea.",
+      "subtitle_srt": "",
+      "review_status": "draft",
+      "reviewer_id": null
+    }
+  ],
+  "approved": false,
+  "syntheticOnly": true
+}

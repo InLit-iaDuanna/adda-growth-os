@@ -1,0 +1,122 @@
+{
+  "started_at": "2026-10-18T07:54:40.345345+00:00",
+  "mode": "native",
+  "synthetic": true,
+  "real_model_tested": false,
+  "completed_at": "2026-10-18T07:54:54.708399+00:00",
+  "checks": [
+    {
+      "name": "login and four primary entries",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "unavailable orders stay missing, not zero",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "create persistent task A, approved product and English text without assets",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "refresh restores same task and editable result",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "confirmation exposes only approved public text",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "unsaved navigation cancellation preserves the edit",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "editing invalidates approval, export and public rendering",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "actual Markdown file download includes body and customer entry",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "manual publication receipt saved and labeled",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "ordinary menu form creates approved integer-unit price",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "task B retains its own product, goal, campaign and link",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "price change blocks stale delivery and regeneration retains source identity",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "mobile 375: no overflow and next action before content",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "mobile 390: no overflow and next action before content",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "CSV preview precedes commit and uses original POS metric service",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "duplicate CSV does not increase order count or revenue",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "model configuration never echoes key and failed connection is visible",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "model failure and refresh preserve original task without template fallback",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "read failures are visible and recover through retry",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "actual server restart preserves task, source URL and failed status",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "explicitly selecting template enables retry of the same saved task",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "no JavaScript runtime exceptions",
+      "passed": true,
+      "detail": null
+    }
+  ],
+  "passed": 22,
+  "pageErrors": [],
+  "success": true
+}

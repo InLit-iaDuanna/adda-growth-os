@@ -1,0 +1,28 @@
+{
+  "recordedAt": "2026-10-18T09:34:36.427159+00:00",
+  "taskId": "35a39c93-f6b2-414b-99f4-231b9a3168e7",
+  "campaignId": "bb52abda-d765-4f61-b91a-d1a5f7af35b6",
+  "taskVersion": 4,
+  "provider": "compatible:gpt-6.1-sol",
+  "status": "ready",
+  "revisionId": "9abdbae2-13d5-42a0-ad7a-0edff600972b",
+  "contentHash": "7a8a342f096da9b42456d411bd861200b80e0e9aa12466a334d7694b08b23ae9",
+  "instruction": "继续使用英文：标题改为 Study Break, Tea Time；正文缩成一个简短句子，不提价格，不使用数字；CTA 必须为 Bring a friend.。保留演示商品的已确认事实，不增加优惠。",
+  "variants": [
+    {
+      "locale": "en",
+      "title": "Study Break, Tea Time",
+      "caption": "Take a study break with Synthetic tea.",
+      "cta": "Bring a friend.",
+      "subtitle_srt": "",
+      "review_status": "draft",
+      "reviewer_id": null
+    }
+  ],
+  "sameTask": true,
+  "newRevision": true,
+  "requestedTitleAndCtaMatched": true,
+  "approved": false,
+  "published": false,
+  "syntheticOnly": true
+}

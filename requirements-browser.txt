@@ -1,0 +1,3 @@
+# Browser harness dependencies. Keep versions pinned for reproducible evidence.
+playwright==1.60.0
+requests==2.32.5

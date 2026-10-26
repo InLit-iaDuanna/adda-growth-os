@@ -1,0 +1,10 @@
+{
+  "checkedAt": "2026-10-18T09:32:44.562Z",
+  "endpoint": "https://seeinglab.top/v1",
+  "model": "gpt-6.1-sol",
+  "mode": "compatible",
+  "keyConfigured": true,
+  "timeoutMs": 120000,
+  "maxTokens": 2048,
+  "credentialsReturned": false
+}

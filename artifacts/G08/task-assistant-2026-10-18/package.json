@@ -1,0 +1,15 @@
+{
+  "archive": "exports/adda-assistant-integrated-2026-10-18.zip",
+  "file_count": 387,
+  "bytes": 4841271,
+  "sha256": "ce1482681530bd6725ad5690af7e35551f42ad44b32f02d9c82591f3c945dbcc",
+  "crc": "passed",
+  "excluded": [
+    "local data and credentials",
+    "node_modules",
+    ".git",
+    "browser caches",
+    "historical raw logs"
+  ],
+  "production_ready": false
+}

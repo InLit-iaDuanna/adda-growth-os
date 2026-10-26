@@ -1,0 +1,96 @@
+{
+  "recordedAt": "2026-10-18T09:34:36.427159+00:00",
+  "scope": "authorized live model on synthetic local demo only",
+  "endpoint": "https://seeinglab.top/v1",
+  "model": "gpt-6.1-sol",
+  "connection": {
+    "modelsHttpStatus": 200,
+    "directJsonProbeHttpStatus": 200,
+    "appUiProbePassed": true,
+    "settingsPersistedAcrossRestart": true,
+    "publicSettingsExcludeCredentials": true
+  },
+  "generation": {
+    "taskId": "35a39c93-f6b2-414b-99f4-231b9a3168e7",
+    "firstGeneration": "first-generation.json",
+    "revision": "revision-generation.json",
+    "realProvider": "compatible:gpt-6.1-sol",
+    "approved": false,
+    "published": false
+  },
+  "initialFailures": [
+    {
+      "step": "save model settings",
+      "error": "model_private_address_blocked",
+      "resolved": true
+    },
+    {
+      "step": "first real generation",
+      "error": "unapproved_number_in_content",
+      "rawOutputRetained": false,
+      "resolvedByRetryAfterFix": true
+    },
+    {
+      "step": "first task regression build",
+      "exitCode": 2,
+      "error": "missing family type on literal IP branch",
+      "resolved": true
+    }
+  ],
+  "offlineRelease": {
+    "command": "npm run validate:release",
+    "exitCode": 0,
+    "sourceStable": true,
+    "checks": [
+      {
+        "command": "npm run typecheck",
+        "exitCode": 0
+      },
+      {
+        "command": "npm run build",
+        "exitCode": 0
+      },
+      {
+        "command": "npm run test",
+        "exitCode": 0,
+        "tests": {
+          "total": 173,
+          "passed": 173,
+          "failed": 0,
+          "skipped": 0,
+          "cancelled": 0
+        }
+      },
+      {
+        "command": "npm run security:scan",
+        "exitCode": 0
+      },
+      {
+        "command": "npm run test:ai",
+        "exitCode": 0
+      },
+      {
+        "command": "npm run fixtures:verify",
+        "exitCode": 0
+      }
+    ]
+  },
+  "sourceHashes": {
+    "packages/adapters/src/compatible-model.ts": "36eab64848f700b68ddb8b4ff03f8458afa57a135d1b5426875a351ed3a58728",
+    "packages/adapters/src/task-agent.ts": "0c72db23c74e9a8247622a77865e308f27cad79b4a65fc0940690d2115ebaa62",
+    "tests/task-assistant.test.ts": "31748b0a5ee0faf7420db7f6d4c0faa6c9dfb6d809508de401c74591ac07b7da",
+    "scripts/package-assistant.py": "d7a4312556f451590540b682e142cbdc773b34583cdf4721cb51dafe2d0d5b5c"
+  },
+  "limits": [
+    "No approved real-brand task UAT or human Bangla review.",
+    "No public deployment or external marketing/channel writes.",
+    "Advanced legacy provider remains independently configured."
+  ],
+  "packageVerification": {
+    "command": "npm run verify:assistant-package",
+    "exitCode": 0,
+    "passed": 8,
+    "credentialPatternMatches": 0,
+    "privateDataEntries": 0
+  }
+}

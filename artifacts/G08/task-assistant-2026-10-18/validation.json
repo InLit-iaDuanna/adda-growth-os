@@ -1,0 +1,89 @@
+{
+  "recorded_at": "2026-10-18T08:01:31.764Z",
+  "release_validation": "artifacts/audit-b01-b05/validation.json",
+  "source_stable": true,
+  "checks": [
+    {
+      "command": "npm run typecheck",
+      "exit_code": 0
+    },
+    {
+      "command": "npm run build",
+      "exit_code": 0
+    },
+    {
+      "command": "npm run test",
+      "exit_code": 0,
+      "tests": {
+        "total": 171,
+        "passed": 171,
+        "failed": 0,
+        "skipped": 0,
+        "cancelled": 0
+      }
+    },
+    {
+      "command": "npm run security:scan",
+      "exit_code": 0
+    },
+    {
+      "command": "npm run test:ai",
+      "exit_code": 0
+    },
+    {
+      "command": "npm run fixtures:verify",
+      "exit_code": 0
+    }
+  ],
+  "standalone_commands": [
+    {
+      "command": "npm run lint",
+      "exit_code": 0,
+      "log": "artifacts/G08/task-assistant-2026-10-18/lint.log"
+    },
+    {
+      "command": "npm run test:unit",
+      "exit_code": 0,
+      "log": "artifacts/G08/task-assistant-2026-10-18/test-unit.log"
+    },
+    {
+      "command": "npm run test:integration",
+      "exit_code": 0,
+      "log": "artifacts/G08/task-assistant-2026-10-18/test-integration.log"
+    },
+    {
+      "command": "npm run test:e2e",
+      "exit_code": 0,
+      "log": "artifacts/G08/task-assistant-2026-10-18/test-e2e.log"
+    },
+    {
+      "command": "npm run test:ui",
+      "exit_code": 0,
+      "log": "artifacts/G08/task-assistant-2026-10-18/test-ui.log"
+    },
+    {
+      "command": "npm run capabilities",
+      "exit_code": 0,
+      "log": "artifacts/G08/task-assistant-2026-10-18/capabilities.log"
+    }
+  ],
+  "browser_commands": [
+    {
+      "command": "npm run test:browser:tasks",
+      "exit_code": 0,
+      "passed": 22
+    },
+    {
+      "command": "npm run test:browser -- --output artifacts/G08/task-assistant-2026-10-18/legacy-browser.json",
+      "exit_code": 0,
+      "passed": 118
+    }
+  ],
+  "package_command": {
+    "command": "npm run verify:assistant-package",
+    "exit_code": 0,
+    "checks": 8
+  },
+  "external_writes": false,
+  "production_ready": false
+}

@@ -1,0 +1,41 @@
+{
+  "archive": "exports/adda-assistant-integrated-2026-10-18.zip",
+  "node_modules_absent_at_runtime_test": true,
+  "synthetic_only": true,
+  "success": true,
+  "checks": [
+    {
+      "name": "ZIP CRC, all manifest SHA-256 hashes and private-data exclusions",
+      "passed": true
+    },
+    {
+      "name": "npm run demo without installation: web + worker, login, generation, approval, export and public page",
+      "passed": true
+    },
+    {
+      "name": "packaged demo restart retains task, approval and source identity",
+      "passed": true
+    },
+    {
+      "name": "npm run start:local without installation: random owner, empty store, no invented menu or revenue",
+      "passed": true
+    },
+    {
+      "name": "blank local restart preserves account and encryption/session secret",
+      "passed": true
+    },
+    {
+      "name": "clean extracted source: npm ci --ignore-scripts exit 0",
+      "passed": true
+    },
+    {
+      "name": "clean extracted source: npm run typecheck exit 0",
+      "passed": true
+    },
+    {
+      "name": "clean extracted source: npm run build exit 0",
+      "passed": true
+    }
+  ],
+  "passed": 8
+}
