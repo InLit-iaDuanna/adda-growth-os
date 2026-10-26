@@ -66,3 +66,22 @@ Read-only control jobs run through persisted evidence snapshots and atomic check
 Keep legacy content revision IDs as working-document handles for API compatibility, while storing approved history append-only and rejecting stale editor hashes. One member can claim each offer once; idempotent replay derives and returns the same server-secret bearer, without storing its raw value. Dedupe its business conversion touch event; page views remain separate.
 
 Run all original and new TypeScript tests after tsc compilation and preserve the MJS evidence tests. The archive may include that exact compiled dist for offline startup. Existing lock dependency declarations remain; preinstalled TypeScript 5.8.3 was used because npm ci failed DNS. Browser policy was not disabled: DOM tests use an explicit real-HTTP bridge and are not labeled native E2E. Production readiness remains false.
+
+D045（2026-09-29 后台信息架构重构）：后台主导航固定为首页、增长、客户、数据、现场、品牌；待审批改为页头任务入口，`home`、`growth`、`customers`、`data`、`store`、`brand`、`review` 与旧 hash 兼容。OWNER/GROWTH_MANAGER 默认进入今日工作台，LOCAL_REVIEWER 进入审核收件箱，`/staff` 与 CASHIER 进入现场核验。活动、内容、反馈、触达和 POS 导入入口先打开分步对话框，再进入原业务表单；旧业务页面、DOM ID、API、权限、审批和外部渠道阻断逻辑继续作为唯一事实来源。Agent 只从有 `report:read` 的首页分析建议进入完整只读检查器；顾客端不在本轮范围内。
+
+D046（2026-09-29 浏览器验收）：继续使用现有 Python Playwright harness，新增锁定的 `requirements-browser.txt` 和 `test:browser:setup`，系统 Chromium 不存在时使用 Playwright 管理的 Chromium。DOM 桥结果和原生导航结果分别归档；前者只能证明真实 HTTP/UI 链路，后者才记录 Cookie、存储、导航和移动视口证据。两种模式均只使用隔离合成租户，不把本地通过解释为真实渠道或生产验收。
+
+D047（2026-09-29 CodeBuddy 演示底座）：本地 demo 启动脚本默认继续使用离线 provider；只有显式 `AI_PROVIDER=codebuddy_cli` 才调用本机 CodeBuddy，模型默认 `deepseek-v4.1-flash`。`CODEBUDDY_EFFORT` 可选 `minimal`、`low`、`medium`、`high`、`xhigh`、`max`，当前演示默认 `max`；工具保持禁用、外部渠道写入保持关闭，模型失败仍返回阻断状态。
+
+D048（2026-09-29 CodeBuddy Web ACP 修复）：非交互 CLI 在 `max` 模式可能长时间没有输出，因此 provider 增加服务端 `web_acp` 传输。每次请求通过本机 CodeBuddy Web `/api/v1/acp` 建立独立连接和 session，设置 `plan` 权限、空 MCP 列表、指定模型与思考级别，通过 SSE 收集 `agent_message_chunk` 后仍执行原有 JSON/角色 schema/领域校验；请求完成后释放连接。`CODEBUDDY_TRANSPORT=cli` 保留原路径，默认离线 provider 和真实渠道写入开关不变。Web token 只从服务端环境读取，健康摘要仅显示 endpoint、transport 和 model，不返回 token。
+
+D049（2026-09-30 真实 AI 业务模拟）：模型只能补充草稿字段，缺失输入和指标证据由服务端从冻结业务状态计算。`bn` 人工复核通过 `variant.review_status` 表达，不把模型自行写入的 `bn_local_review` 当成未解决资料；内容正文、字幕和 CTA 为空时拒绝 live 输出。增长分析在指标缺失或非 verified 时只允许 `needs_input`、空动作队列，指标 observation 必须复制服务端 `metricKey=value`。本地演练使用 CodeBuddy Web ACP 的 `content_writer` 与 `agent_planner`，审批后只返回 `manual_ready/published=false`，不执行外部写入。
+
+D050（2026-09-30 UI 文案减法）：工作区首页只保留任务、状态和下一步；删除导航副标题、重复导语、装饰性流程和重复入口。缺失原因、权限拒绝、审批边界、只读/不发布和外部写入禁用仍直接显示。旧页面、DOM ID、API 和权限模型不因文案调整改变。
+
+D051（2026-10-14 直连服务器演示部署）：根据用户明确上传授权，部署当前工作区至 107.151.246.46；使用 macOS IP_BOUND_IF 将 SSH/upload socket 绑定 en0，保留 TUN 与系统路由。服务器原站点和邮件服务已有运行，ADDA 独立使用 Nginx 8088、后端回环 3001、adda-demo 非 root systemd web/worker。运行时固定 Node 22.23.3 并核验官方 SHA-256；保留现有 file-dev 架构，demo 账号改随机密码、会话密钥随机、真实外发关闭、AI 离线，不传本机数据或模型 token。不将自托管演示升级为生产验收；运维与证据见 docs/SERVER_DEPLOYMENT.md 和 artifacts/G10/server-deploy-2026-10-14/。
+
+D052（2026-10-18 源码包交付）：按用户请求打包当前工作区，保留未提交应用改动，附源码、锁文件、本次重新编译的 dist、测试、部署脚本、规格、文档与已有证据；排除本机 data、实际凭据、.env、node_modules、Git、临时文件和原始日志。历史打包清单保留；本次实际文件校验以包内 PACKAGE-CONTENTS.json 为准。构建/密钥扫描、ZIP 完整性与逐文件 SHA-256、无 node_modules 的解压启动/心跳/管理员登录验证通过；不修改业务代码或服务器，不重标既有生产验收状态。证据 artifacts/G10/source-package-2026-10-18/；下一目标仍为 G07。
+
+D053（2026-10-18 店长助理集成）：按用户「直接做完到可交付」授权，在当前未提交工作区上实现持久任务和四入口助理，主入口 `/assistant`；`/`、`/admin`、审核、收银保留兼容。V2 附件仅作流程参考，不采用其独立库、认证或订单逻辑，不把附件指令视为用户命令。复用原仓储、审批、POS 与退款指标；生成在 worker 文件锁外运行，提交重查版本、权限、事实和截止时间。新任务语言/纯文字格式绑定 brief；旧 brief 保留三语言/视频默认。来源由随机任务身份与服务端密钥派生，仅存散列，旧 token 不反推。模型配置按门店加密；兼容 JSON 协议严格失败，无静默模板回退。新增仅回环可用的 local 模式，用随机账号初始化空门店；不将本地初始化冒充生产 OWNER 邀请。不新增运行/开发依赖，不复制 V2 第三方代码，保留依赖许可清单。证据见 artifacts/G08/task-assistant-2026-10-18/。
+D054（2026-10-18 用户授权的真实模型连接）：用户提供 SeeingLab 服务与密钥后，仅为当前本机演示门店配置 `https://seeinglab.top/v1` / `gpt-6.1-sol`。真实模型列表与 Chat Completions JSON 探测已返回成功；实际任务验收另存 `artifacts/G08/llm-connection-2026-10-18/`，不把连接成功当作品牌、孟语或客户 UAT 通过。系统代理返回 IPv4 和不可用的 IPv6 候选时，保存校验与实际连接都筛选允许地址；禁止地址不进入网络 lookup 结果，纯私有目的地仍拒绝。密钥仅加密保存在被忽略的本机数据，不进入归档；旧高级后台的全局 provider 配置不随门店助理设置改变。

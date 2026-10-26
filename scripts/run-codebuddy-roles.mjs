@@ -39,7 +39,7 @@ if (process.env.AI_PROVIDER !== 'codebuddy_cli') {
     await call('reviewer', 'demo-reviewer', `只输出 reviewer 合同：status 只能是 pass、needs_input、fail；issues 和 evidence_refs 必须是字符串数组。审核 writer_output_hash 对应的本次制品，不要审核写死的文本。\n${JSON.stringify(reviewerInput)}`, written.value);
   }
   const passed = conversations.length === 4 && conversations.every((result) => result.ok);
-  const report = { generated_at: new Date().toISOString(), status: passed ? 'passed' : 'external_blocked', completed_roles: conversations.length, provider: 'codebuddy-cli', model: config.codebuddyModel, synthetic_only: true, pipeline: ['data_generator', 'agent_planner', 'content_writer', 'reviewer'], conversations };
+  const report = { generated_at: new Date().toISOString(), status: passed ? 'passed' : 'external_blocked', completed_roles: conversations.length, provider: config.codebuddyTransport === 'web_acp' ? 'codebuddy-web_acp' : 'codebuddy-cli', transport: config.codebuddyTransport || 'cli', model: config.codebuddyModel, effort: config.codebuddyEffort || null, synthetic_only: true, pipeline: ['data_generator', 'agent_planner', 'content_writer', 'reviewer'], conversations };
   const reportPath = path.resolve(process.cwd(), 'artifacts/G04/codebuddy-roles.json');
   await fs.mkdir(path.dirname(reportPath), { recursive: true });
   await fs.writeFile(reportPath, JSON.stringify(report, null, 2) + '\n');

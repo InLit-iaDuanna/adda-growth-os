@@ -45,7 +45,7 @@ import type {
   SourceLink,
   TouchEvent
 } from '../../domain/src/growth';
-import { validateContentPackage, type ContentApproval, type ContentBrief, type ContentRevision, type PublicationIntent, type PublicationReceipt } from '../../domain/src/content';
+import { contentStatusAfterPackage, validateContentPackage, type ContentApproval, type ContentBrief, type ContentRevision, type PublicationIntent, type PublicationReceipt } from '../../domain/src/content';
 import { defaultEventTemplates, type EventCheckin, type EventRecord, type EventRegistration, type EventTemplate, type PartnerRecord, type ReferralRecord, type RewardLedgerEntry } from '../../domain/src/campus';
 import type { AudienceSnapshot, MessageAttempt, OutreachCampaign, SegmentDefinition, SegmentRule } from '../../domain/src/crm';
 import type { FeedbackRecord, SupportCase, ReplyRevision, VoiceTask } from '../../domain/src/voice';
@@ -447,10 +447,11 @@ export class JsonRepository {
     effectiveFrom: string | null;
     effectiveTo: string | null;
     conflictKeys?: string[];
+    deduplicate?: boolean;
   }): Promise<{ document: BrandDocument; revision: BrandRevision; facts: BrandFact[] }> {
     return this.mutate((state) => {
       requireTimeRange(input.effectiveFrom, input.effectiveTo, 'invalid_brand_validity');
-      const existing = state.brandDocuments.find((item) => item.tenantId === input.tenantId && item.checksum === input.checksum && (item.storeId || null) === (input.storeId || null));
+      const existing = input.deduplicate === false ? undefined : state.brandDocuments.find((item) => item.tenantId === input.tenantId && item.checksum === input.checksum && (item.storeId || null) === (input.storeId || null));
       if (existing) {
         const revision = state.brandRevisions.find((item) => item.documentId === existing.id)!;
         return { document: existing, revision, facts: state.brandFacts.filter((item) => item.revisionId === revision.id) };
@@ -625,6 +626,11 @@ export class JsonRepository {
     return this.mutate((state) => {
       const batch = state.imports.find((item) => item.id === id);
       if (!batch) throw new Error('import_not_found');
+      if (batch.assistantScope) {
+        const store = state.stores.find(s => s.id === batch.storeId && s.tenantId === batch.tenantId);
+        requireCondition(store?.currency === batch.assistantScope.currency && store?.timezone === batch.assistantScope.timezone, 'import_store_scope_changed');
+        requireCondition(batch.errorCount === 0, 'import_has_errors');
+      }
       if (batch.status === 'committed') return { batch, inserted: 0, deduplicated: batch.rowCount, corrections: 0, rejected: state.importErrors.filter((error) => error.importId === id) };
       const staged = state.importRows.filter((row) => row.importId === id && row.valid);
       const rejected = state.importErrors.filter((error) => error.importId === id);
@@ -822,7 +828,7 @@ export class JsonRepository {
       if (validateContentPackage(input.packageData).length) throw new Error('content_schema_invalid');
       const revisions = state.contentRevisions.filter((item) => item.briefId === input.briefId).sort((a, b) => b.revision - a.revision);
       const contentHash = createHash('sha256').update(JSON.stringify(input.packageData)).digest('hex');
-      const revision: ContentRevision = { ...input, id: randomUUID(), revision: (revisions[0]?.revision || 0) + 1, status: 'needs_local_review', contentHash, createdAt: nowIso(), updatedAt: nowIso() };
+      const revision: ContentRevision = { ...input, id: randomUUID(), revision: (revisions[0]?.revision || 0) + 1, status: contentStatusAfterPackage(input.packageData), contentHash, createdAt: nowIso(), updatedAt: nowIso() };
       state.contentRevisions.push(revision);
       return revision;
     });
@@ -834,20 +840,26 @@ export class JsonRepository {
       if (validateContentPackage(packageData).length) throw new Error('content_schema_invalid');
       const current = state.contentRevisions.find((item) => item.id === id);
       if (!current) return undefined;
+      const brief = state.contentBriefs.find(b => b.id === current.briefId);
+      requireCondition(JSON.stringify([...(brief?.languages || ['zh-CN', 'en', 'bn'])].sort()) === JSON.stringify(packageData.variants.map(v => v.locale).sort()) && (brief?.format || 'video') === (packageData.format || 'video'), 'content_language_or_format_changed');
       if (expectedHash !== undefined) requireCondition(current.contentHash === expectedHash, 'content_version_conflict');
+      const task = state.workTasks?.find(t => t.revisionId === id);
+      if (task?.metricEvidence) for (const summary of task.metricEvidence.summaries) requireCondition(packageData.variants.find(v => v.locale === summary.locale)?.caption.startsWith(summary.text), 'analysis_summary_locked');
+      if (task) { requireCondition(task.status === 'ready', 'task_generation_in_progress'); task.version += 1; task.updatedAt = nowIso(); }
       archiveContentRevision(state, current, 'before_edit');
       current.currentApprovalId = null;
       current.packageData = structuredClone(packageData);
       for (const variant of current.packageData.variants.filter(v => v.locale === 'bn')) { variant.review_status = 'needs_local_review'; variant.reviewer_id = null; }
-      current.contentHash = contentDigest(current.packageData); current.revision += 1; current.status = 'needs_local_review'; current.updatedAt = nowIso();
-      for (const approval of state.contentApprovals.filter((item) => item.resourceRevisionId === id && item.status === 'approved')) { approval.status = 'stale'; }
+      current.contentHash = contentDigest(current.packageData); current.revision += 1; current.status = contentStatusAfterPackage(current.packageData); current.updatedAt = nowIso();
+      for (const approval of state.contentApprovals.filter((item) => item.resourceRevisionId === id && ['pending', 'approved'].includes(item.status))) { approval.status = 'stale'; }
       return current;
     });
   }
-  async reviewContentBn(id: string, reviewerId: string, decision: 'reviewed' | 'rejected'): Promise<ContentRevision | undefined> {
+  async reviewContentBn(id: string, reviewerId: string, decision: 'reviewed' | 'rejected', expectedHash?: string): Promise<ContentRevision | undefined> {
     return this.mutate((state) => {
       const revision = state.contentRevisions.find((item) => item.id === id);
       if (!revision) return undefined;
+      if (expectedHash !== undefined || state.workTasks?.some(t => t.revisionId === id)) requireCondition(expectedHash === revision.contentHash, 'content_version_conflict');
       const variant = revision.packageData.variants.find((item) => item.locale === 'bn');
       if (!variant) return revision;
       archiveContentRevision(state, revision, 'before_local_review');
@@ -872,7 +884,7 @@ export class JsonRepository {
       const facts = revision.generationFacts!;
       const approval: ContentApproval = {
         ...input, ...structuredClone(facts), factsHash: contentDigest(facts), id: randomUUID(), resourceType: 'content', resourceId: revision.id,
-        audienceSnapshotId: null, channel: brief.channel, language: 'en,bn', budgetMinor: campaign.budgetMinor,
+        audienceSnapshotId: null, channel: brief.channel, language: (brief.languages || ['en', 'bn']).join(','), budgetMinor: campaign.budgetMinor,
         policyVersion: 'content-policy-v2', status: 'pending', approvedBy: null, approvedAt: null, createdAt: nowIso()
       };
       state.contentApprovals.push(approval);

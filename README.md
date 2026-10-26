@@ -1,15 +1,19 @@
 # ADDA Growth OS — 统一源码交付
 
+2026-10-18 新增原工程集成的「ADDA 店长助理」。交付包用 `npm run demo` 启动，打开 <http://127.0.0.1:3000/assistant>；自己的空白门店用 `npm run start:local`。完整用法、模型连接、验证与边界见 [本轮交付说明](DELIVERY.zh-CN.md)。本次未更新旧服务器。
+
+已于 2026-10-14 部署隔离服务器演示：[运营工作台](http://107.151.246.46:8088/admin)。运行模式仍为 DEMO / file-dev / 离线 AI、真实外发关闭；随机演示密码由负责人持有。目录、服务、直连上传方式、验证与已知边界见 [服务器部署手册](docs/SERVER_DEPLOYMENT.md)。
+
 **ADDA 是 SUIWU 随物旗下品牌。** 本工程以用户上传的 `adda-growth-os-source-2026-09-25.zip` 为基线，保留原业务后端，统一运营、审核、收银和顾客端，并接入持久化只读 Agent worker。不是独立 HTML 原型，也不是需要另找仓库拼装的补丁。
 
-当前真实实现：TypeScript + Node HTTP + 文件事务仓储。`spec/` 中 Next.js、PostgreSQL/Prisma、pg-boss 等仍是目标架构；本次不冒充已完成这些迁移。真实模型通过显式 CodeBuddy CLI 开关接入内容写作和同步 Agent 路由，外部发送仍保持关闭。
+当前真实实现：TypeScript + Node HTTP + 文件事务仓储。`spec/` 中 Next.js、PostgreSQL/Prisma、pg-boss 等仍是目标架构；本次不冒充已完成这些迁移。真实模型通过显式 CodeBuddy 开关接入内容写作和同步 Agent 路由，默认使用服务端 CodeBuddy Web ACP/SSE 传输；非交互 CLI 仍可手动选择，外部发送保持关闭。
 
 ## 一键本地演示
 
-需要已安装 Node.js。此次实际验证版本为 **Node 22.16.0**。交付 ZIP 同时包含完整源文件和由它们编译的 `dist/`，无需联网安装依赖即可先试用：
+需要已安装 Node.js。本轮实际验证版本为 **Node 22.22.0**。交付 ZIP 同时包含完整源文件和由它们编译的 `dist/`，无需联网安装依赖即可先试用：
 
 ```bash
-cd adda-growth-os-unified
+cd adda-assistant-integrated
 node scripts/demo.mjs
 ```
 
@@ -51,6 +55,9 @@ npm run demo:ready
 APP_MODE=demo \
 AI_PROVIDER=codebuddy_cli \
 CODEBUDDY_MODEL=deepseek-v4.1-flash \
+CODEBUDDY_EFFORT=max \
+CODEBUDDY_TRANSPORT=web_acp \
+CODEBUDDY_WEB_URL=http://127.0.0.1:64178 \
 SESSION_SECRET=local-demo-secret \
 ADDA_DATA_FILE=./data/local-demo.json \
 HOST=127.0.0.1 \
@@ -58,7 +65,7 @@ PORT=3000 \
 node dist/apps/web/src/server.js
 ```
 
-这条命令用于已经完成 demo 数据初始化的工程；`scripts/demo.mjs` 会刻意保持离线模式，需直接启动 Web 服务才会调用 CodeBuddy。
+这条命令用于已经完成 demo 数据初始化的工程；`scripts/demo.mjs` 默认保持离线模式，但显式设置 `AI_PROVIDER=codebuddy_cli` 后会连接本机 CodeBuddy Web 的 ACP/SSE 接口。当前演示脚本默认把 `CODEBUDDY_EFFORT` 设为 `max`、`CODEBUDDY_TRANSPORT` 设为 `web_acp`，并把 Web ACP 超时设为 300 秒以容纳真实模型响应；如果没有 Web 服务，可显式改成 `CODEBUDDY_TRANSPORT=cli` 回到非交互 CLI。
 
 也可以运行四个相互独立的合成角色会话（数据生成、Agent 规划、内容写作、审核）：
 
@@ -66,15 +73,16 @@ node dist/apps/web/src/server.js
 AI_PROVIDER=codebuddy_cli npm run ai:roles
 ```
 
-每次会话单回合、禁用 CodeBuddy 工具、带超时和输出上限；内容和 Agent 结果会再次经过服务端领域合同校验。内容写作的 `bn` 永远先标记 `needs_local_review`，Agent 建议预算固定为 0，模型失败返回 `external_blocked` 或 `ai_output_invalid`，不会退回假成功。合成运行记录在 `artifacts/G04/` 与 `artifacts/G08/`。后台持久化 control-run worker 仍使用离线确定性 provider，异步真实模型桥接需单独验收。
+每次会话创建隔离的 CodeBuddy Web ACP session，设置 `plan` 权限模式、无 MCP server、单轮 prompt、`max` 思考级别、超时和输出上限；内容和 Agent 结果会再次经过服务端领域合同校验。内容写作的 `bn` 永远先标记 `needs_local_review`，Agent 建议预算固定为 0，模型失败返回 `external_blocked` 或 `ai_output_invalid`，不会退回假成功。ACP 连接在请求结束后释放，Web token 只在服务端读取。合成运行记录在 `artifacts/G04/` 与 `artifacts/G08/`。后台持久化 control-run worker 沿用同一 provider 配置。
 
 ```bash
 npm run validate:unified          # 完整源码、本地 HTTP/仓储回归与当前验证记录
 npm run test:browser              # 原生 Playwright 交互；需 Python、playwright、requests、Chromium
 npm run test:browser -- --dom-harness   # 受限环境的 DOM + 实际 HTTP 桥模式，不能当原生 E2E
+npm run test:browser:setup        # 安装锁定的 Python Playwright 依赖和 Chromium
 ```
 
-浏览器脚本在独立临时测试数据库中创建明确标注的合成品牌、产品、活动、订单与会员，退出后清理。实际浏览器模式默认路径 `/usr/bin/chromium`，可用 `--chromium <可执行文件路径>` 指定。Python 依赖可用 `python -m pip install playwright requests` 安装。
+浏览器脚本在独立临时测试数据库中创建明确标注的合成品牌、产品、活动、订单与会员，退出后清理。实际浏览器模式默认路径 `/usr/bin/chromium`；没有该路径时会自动使用 Playwright 管理的 Chromium，也可以用 `--chromium <可执行文件路径>` 指定系统浏览器。推荐先运行 `npm run test:browser:setup`，它按 `requirements-browser.txt` 安装锁定版本并下载浏览器。
 
 ## 可操作链路
 
@@ -90,7 +98,7 @@ Agent 编排可选后台执行或逐步调试。创建时固定门店、请求�
 - `apps/web/src/ui/`：运营/审核/收银共享控制器、页面模块、顾客页面、A+B 组件；`ui.ts` 仅保留统一导出入口。
 - `packages/ui/src/theme.ts`：共享主题与母子品牌配置。深色编排仅是同一设计体系中的工作区，不再另建一套全局皮肤。
 - `packages/domain/src/control-*`：请求、工具能力、证据快照、输出验证和运行状态机。
-- `packages/adapters/src/codebuddy.ts`：CodeBuddy CLI provider、角色提示词、无工具会话、超时/输出上限和结构化 JSON 解析。
+- `packages/adapters/src/codebuddy.ts`：CodeBuddy CLI 与 Web ACP/SSE provider、角色提示词、只读权限模式、超时/输出上限和结构化 JSON 解析。
 - `packages/adapters/src/control-worker.ts`、`apps/worker/`：实际后台检查点处理与串行 worker 循环。
 - `packages/db/`：原 JSON 仓储，原子写入、文件锁、批准历史、去重与现有预算/回执账本。
 - `tests/`、`artifacts/unified-2026-09-25/`：新增/原有测试及此次实际证据。

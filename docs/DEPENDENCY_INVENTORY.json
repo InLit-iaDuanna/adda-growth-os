@@ -1,4 +1,10 @@
 {
+  "task_assistant_2026_10_18": {
+    "new_runtime_dependencies": [],
+    "new_development_dependencies": [],
+    "v2_third_party_code_copied": false,
+    "note": "独立 V2 仅作为流程参考，在原 TypeScript 工程自行实现；沿用锁文件与原许可清单。"
+  },
   "source": "package-lock.json, declared packages rather than claimed installation",
   "runtime_external_packages_required": false,
   "dependencies": [

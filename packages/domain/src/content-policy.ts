@@ -7,6 +7,11 @@ import { activeDuring, explicitTimestamp, nullableTimestamp, validTimeRange } fr
 export const contentDigest = (value: unknown): string => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const sorted = (values: string[]) => [...new Set(values)].sort();
 const sameIds = (a: string[], b: string[]) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
+function storeProfileHash(state: DatabaseState, brief: ContentBrief) {
+  const store = state.stores.find(s => s.id === brief.storeId && s.tenantId === brief.tenantId);
+  const latest = state.brandRevisions.filter(r => r.tenantId === brief.tenantId && r.status === 'approved' && state.brandDocuments.some(d => d.id === r.documentId && (!d.storeId || d.storeId === brief.storeId))).reverse().sort((a,b) => b.createdAt.localeCompare(a.createdAt))[0];
+  return contentDigest({ name: store?.name, currency: store?.currency, timezone: store?.timezone, brand: latest?.id });
+}
 
 function assetRightsHash(state: DatabaseState, ids: string[]): string {
   return contentDigest(sorted(ids).map(id => {
@@ -18,6 +23,7 @@ function assetRightsHash(state: DatabaseState, ids: string[]): string {
 /** Capture from the exact state supplied to the generator, never from submission time. */
 export function captureContentFacts(state: DatabaseState, brief: ContentBrief, data: ContentPackageData): ContentFacts {
   return {
+    storeProfileHash: storeProfileHash(state, brief),
     campaignRevision: state.campaigns.find(c => c.id === brief.campaignId)?.revision || 0,
     brandRevisionIds: sorted([data.brand_revision_id, ...data.sources.map(s => s.revision_id)]),
     productPriceRefs: sorted(brief.productIds).map(productId => ({ productId, priceVersionId: state.products.find(p => p.id === productId)?.currentPriceVersionId || '' })),
@@ -35,6 +41,7 @@ export function checkPublish(state: DatabaseState, input: PublishCheckInput, now
     if (product.status !== 'active') fail('product_inactive', id, '产品已停用');
     const price = state.priceVersions.find(p => p.id === product.currentPriceVersionId && p.productId === id && p.tenantId === input.tenantId);
     if (!price || price.amountMinor === null || price.status !== 'approved') fail('price_missing_or_unapproved', id, '缺少已批准价格');
+    else if (price.currency !== state.stores.find(s => s.id === input.storeId)?.currency) fail('price_currency_mismatch', id, '商品售价币种与门店不一致');
     else if (!validTimeRange(price.validFrom, price.validTo, true)) fail('price_validity_invalid', id, '价格有效期无法确认');
     else if (!activeDuring(now, price.validFrom, price.validTo)) fail('price_outside_validity', id, '价格不在有效期内');
   }
@@ -54,9 +61,13 @@ export function checkContentFacts(state: DatabaseState, revision: ContentRevisio
   const brief = state.contentBriefs.find(b => b.id === revision.briefId && b.tenantId === revision.tenantId);
   const campaign = brief && state.campaigns.find(c => c.id === brief.campaignId && c.tenantId === revision.tenantId && c.storeId === brief.storeId);
   if (!brief || !campaign) return [{ code: 'approval_scope_mismatch', detail: '内容、简报或活动范围已改变' }];
+  const workTask = state.workTasks?.find(t => t.revisionId === revision.id);
+  if (workTask && workTask.status !== 'ready') return [{ code: 'task_not_ready', detail: '任务要求正在更新，请等待生成完成' }];
   const facts = revision.generationFacts;
   if (!facts) return [{ code: 'generation_facts_missing', detail: '旧内容缺少生成事实版本，请重新生成' }];
   const data = revision.packageData;
+  if (facts.storeProfileHash && facts.storeProfileHash !== storeProfileHash(state, brief)) fail('store_profile_changed', '门店或品牌资料已变化，请重新生成');
+  if (!sameIds(brief.languages || ['zh-CN', 'en', 'bn'], data.variants.map(v => v.locale)) || (brief.format || 'video') !== (data.format || 'video')) fail('content_language_or_format_changed', '任务选择的语言或格式已改变，请重新生成');
   if (data.brief_id !== brief.id || data.campaign_id !== campaign.id || data.channel !== brief.channel || data.source_link_id !== brief.sourceLinkId) fail('content_binding_changed', '内容引用的简报、活动、渠道或来源链接已改变');
   if (!sameIds(brief.productIds, data.product_refs) || !sameIds(brief.productIds, facts.productPriceRefs.map(p => p.productId))) fail('product_binding_changed', '产品清单已改变，请重新生成');
   if (campaign.revision !== facts.campaignRevision) fail('campaign_revision_changed', '活动已改变，请重新生成');

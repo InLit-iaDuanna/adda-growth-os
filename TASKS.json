@@ -1,6 +1,47 @@
 {
+  "task_assistant_2026_10_18": {
+    "status": "validated_local_delivery",
+    "exec_plan": ".agent/plans/G08_TASK_ASSISTANT_2026_10_18.md",
+    "evidence_dir": "artifacts/G08/task-assistant-2026-10-18",
+    "delivery": "DELIVERY.zh-CN.md",
+    "entry": "http://127.0.0.1:3000/assistant",
+    "scope": "persistent tasks integrated into original backend; no independent V2 DB replacement; no server deployment",
+    "production_ready": false,
+    "external_writes_enabled": false,
+    "external_blocked": [
+      "approved real-brand task quality acceptance",
+      "human Bangla review and customer UAT"
+    ],
+    "next_goal": "真实模型/门店任务质量验收；原路线 G07 未验收项",
+    "archive": "exports/adda-assistant-integrated-2026-10-18.zip",
+    "delivery_level": "DEMO_READY",
+    "validation": {
+      "application_tests": {
+        "total": 171,
+        "passed": 171,
+        "failed": 0,
+        "skipped": 0,
+        "cancelled": 0
+      },
+      "new_native_browser": 22,
+      "legacy_native_browser": 118,
+      "package_checks": 8
+    },
+    "completed_at": "2026-10-18T08:01:31.763Z",
+    "llm_connection": {
+      "status": "verified_local_live_model",
+      "verified_at": "2026-10-18T09:34:36.427159+00:00",
+      "endpoint": "https://seeinglab.top/v1",
+      "model": "gpt-6.1-sol",
+      "evidence_dir": "artifacts/G08/llm-connection-2026-10-18",
+      "exec_plan": ".agent/plans/G08_LLM_CONNECTION_2026_10_18.md",
+      "real_generation_and_revision": true,
+      "application_tests": 173,
+      "production_ready": false
+    }
+  },
   "spec_version": "1.0",
-  "status_note": "当前为离线原型。最新可验证范围见 docs/CAPABILITIES.md 与 reports/PROJECT_REVIEW_2026-09-23.md；生产数据库、业务 worker、运行时模型、受控初始化与生产客户流程仍有内部实现缺口，真实渠道及客户验收另需外部条件。G00–G10 不代表生产就绪。",
+  "status_note": "当前为已自托管的隔离 DEMO 演示（file-dev / 离线 AI），服务器 http://107.151.246.46:8088/admin；生产数据库、业务发送 worker、受控 OWNER 初始化和真实客户验收仍有缺口。2026-10-14 部署证据见 artifacts/G10/server-deploy-2026-10-14/；G00–G10 不代表生产就绪。",
   "goals": [
     {
       "id": "G00",
@@ -288,7 +329,8 @@
         "unverified: clean install and staging deployment; local demo browser interaction was reviewed separately on 2026-09-23",
         "external_blocked: real brand tasks, Bangla review, live channel acceptance and client UAT"
       ],
-      "delivery_level": "DEMO_READY"
+      "delivery_level": "DEMO_READY",
+      "checkpoint": "2026-10-14: 当前工作区经 en0 绕过 TUN 直传至 107.151.246.46，独立 systemd Web/worker 与 Nginx 8088 提供 DEMO；本地/服务器完整回归各156/156，本地原生浏览器118/118，公网权限/持久化及备份恢复验证完成；仍非生产就绪。"
     }
   ],
   "code_cleanup": {
@@ -366,5 +408,171 @@
       "Production PostgreSQL, owner bootstrap, live LLM and outbound delivery/reconciliation worker not implemented",
       "Live channels, native browser UAT and customer acceptance not verified"
     ]
+  },
+  "ui_refactor_2026_09_28": {
+    "status": "implemented_local_validation",
+    "scope": "后台六工作区信息架构、角色化默认首页、待审批页头入口、任务队列与分步对话框；旧 hash/API/权限兼容，顾客端不变",
+    "exec_plan": ".agent/plans/UI_REFACTOR_2026_09_28.md",
+    "evidence_dir": "artifacts/ui-refactor-2026-09-28",
+    "validation": "artifacts/ui-refactor-2026-09-28/validation.json",
+    "checkpoint": "2026-09-29: 六工作区导航、页头待审批入口、角色默认首页、任务队列四列信息层级和活动/内容/反馈/触达/POS 分步对话框已接入；复审发现的 staff 权限 fallback、品牌 hub、截止字段和刷新路由问题已修复。旧页面/API/权限保持兼容。typecheck/build/unit/integration/e2e/ai/ui/npm test 通过；DOM 桥与原生 Playwright 各 118 项通过。",
+    "tests": {
+      "npm_test_passed": 153,
+      "ui_passed": 2,
+      "integration_passed": 6,
+      "e2e_passed": 3,
+      "browser_dom_bridge": {
+        "passed": 118,
+        "failed": 0,
+        "evidence": "browser-checks-dom.json"
+      },
+      "browser_native": {
+        "passed": 118,
+        "failed": 0,
+        "evidence": "browser-checks-native.json",
+        "native_navigation_verified": true,
+        "native_storage_verified": true
+      }
+    },
+    "delivery_level": "LOCAL_FILE_DEV_INTEGRATION",
+    "production_ready": false,
+    "blockers": [
+      "Existing production PostgreSQL, live model/channel, customer UAT and clean-install blockers remain"
+    ]
+  },
+  "codebuddy_web_acp_2026_09_29": {
+    "status": "implemented_local_validation",
+    "scope": "服务端 CodeBuddy Web ACP/SSE 交互式传输、隔离 plan session、SSE JSON 解析、CLI 回退和 demo 接入",
+    "exec_plan": ".agent/plans/CODEBUDDY_WEB_ACP_2026_09_29.md",
+    "evidence_dir": "artifacts/codebuddy-web-acp-2026-09-29",
+    "checkpoint": "2026-09-30: Web ACP 真实 demo 业务模拟通过：content_writer 生成三语内容，孟语复核、审批和 manual_ready/published=false 导出通过；agent_planner 在缺失订单导入时返回 needs_input，未伪造零值或动作。服务端收紧空文案、权威 needs_input 和指标 observation 合同。",
+    "tests": {
+      "typecheck": "passed",
+      "build": "passed",
+      "codebuddy_provider": {
+        "passed": 6,
+        "failed": 0
+      },
+      "real_acp_smoke": "passed",
+      "live_business_simulation": "passed",
+      "live_content_revision": "passed",
+      "live_growth_analysis_missing_input": "passed"
+    },
+    "delivery_level": "LOCAL_FILE_DEV_INTEGRATION",
+    "production_ready": false,
+    "blockers": [
+      "Production database, live model cost/reliability evaluation, human Bengali review, customer UAT and outbound channel acceptance remain unverified",
+      "Demo run uses synthetic tenant and manual export only; no real POS/channel credentials"
+    ]
+  },
+  "ai_business_simulation_2026_09_30": {
+    "status": "implemented_local_validation",
+    "scope": "真实 CodeBuddy Web ACP 业务模拟：内容生成、孟语复核、内容审批、手工导出和增长分析缺失输入",
+    "exec_plan": ".agent/plans/CODEBUDDY_WEB_ACP_2026_09_29.md",
+    "evidence_dir": "artifacts/ai-business-simulation-2026-09-30",
+    "validation": "artifacts/ai-business-simulation-2026-09-30/validation.json",
+    "command": "ADDA_DEMO_URL=http://127.0.0.1:3001 npm run simulate:live-business",
+    "tests": {
+      "healthz_demo_web_acp": "passed",
+      "live_content_generate": "passed",
+      "bn_local_review": "passed",
+      "content_submit_approve": "passed",
+      "manual_export_external_write_blocked": "passed",
+      "live_growth_analysis_missing_input": "passed"
+    },
+    "delivery_level": "LOCAL_FILE_DEV_INTEGRATION",
+    "production_ready": false,
+    "blockers": [
+      "Synthetic demo tenant only",
+      "No real customer data, POS credentials, external channel delivery or customer UAT",
+      "Production PostgreSQL and model cost/reliability evaluation remain unverified"
+    ],
+    "completed_at": "2026-09-30"
+  },
+  "ui_copy_density_2026_09_30": {
+    "status": "implemented_local_validation",
+    "scope": "首页与六个工作区文案减法：移除导语、导航副标题、重复 CTA 说明和 Agent 装饰性流程；保留业务边界与兼容行为",
+    "exec_plan": ".agent/plans/UI_REFACTOR_2026_09_28.md",
+    "evidence_dir": "artifacts/ui-copy-2026-09-30",
+    "validation": "artifacts/ui-copy-2026-09-30/validation.json",
+    "checkpoint": "2026-09-30: 工作区首页与旧业务页去掉无效解释文字；DOM 浏览器检查 118/118，npm test 156/156。",
+    "tests": {
+      "typecheck": "passed",
+      "build": "passed",
+      "test_ui": "passed: 2",
+      "npm_test": "passed: 156",
+      "browser_dom_bridge": {
+        "passed": 118,
+        "failed": 0,
+        "evidence": "browser-checks.json"
+      },
+      "test_unit": "passed: 4",
+      "test_integration": "passed: 6",
+      "test_e2e": "passed: 3",
+      "test_ai": {
+        "cases": 30,
+        "boundary_cases": 24,
+        "synthetic": true
+      }
+    },
+    "delivery_level": "LOCAL_FILE_DEV_INTEGRATION",
+    "production_ready": false,
+    "blockers": [
+      "Production PostgreSQL, live model cost/reliability evaluation, real channels and customer UAT remain unverified"
+    ],
+    "completed_at": "2026-09-30"
+  },
+  "server_demo_deployment_2026_10_14": {
+    "status": "validated_demo_deployment",
+    "exec_plan": ".agent/plans/SERVER_DEPLOY_2026_10_14.md",
+    "evidence_dir": "artifacts/G10/server-deploy-2026-10-14",
+    "handoff": "docs/SERVER_DEPLOYMENT.md",
+    "url": "http://107.151.246.46:8088/admin",
+    "release_id": "20261014-114619",
+    "transport": "SSH ProxyCommand IP_BOUND_IF=en0, no proxy/TUN fallback",
+    "runtime_node": "22.23.3",
+    "local_tests": {
+      "passed": 156,
+      "failed": 0,
+      "skipped": 0
+    },
+    "server_tests": {
+      "passed": 156,
+      "failed": 0,
+      "skipped": 0
+    },
+    "local_native_browser": {
+      "passed": 118,
+      "failed": 0
+    },
+    "delivery_level": "DEMO_READY",
+    "production_ready": false,
+    "external_writes_enabled": false,
+    "completed_at": "2026-10-14T11:57:27.280133+00:00",
+    "next_goal": "G07 顾客声音闭环当前未验收项",
+    "server_native_browser": {
+      "passed": 4,
+      "failed": 0,
+      "origin": "http://107.151.246.46:8088",
+      "transport": "en0 direct TCP relay"
+    }
+  },
+  "source_package_2026_10_18": {
+    "status": "validated_source_package",
+    "archive": "exports/adda-growth-os-source-2026-10-18.zip",
+    "evidence_dir": "artifacts/G10/source-package-2026-10-18",
+    "scope": "current working tree including uncommitted application edits; fresh dist, tests, deployment and documents",
+    "validation": [
+      "npm run build: exit 0",
+      "npm run security:scan: exit 0",
+      "zip CRC and per-file SHA-256 verification: exit 0",
+      "extracted archive startup without node_modules, health/worker/admin/OWNER login: exit 0"
+    ],
+    "code_modified": false,
+    "server_modified": false,
+    "delivery_level": "DEMO_READY",
+    "production_ready": false,
+    "next_goal": "G07 顾客声音闭环当前未验收项",
+    "completed_at": "2026-10-17T20:36:41.060734+00:00"
   }
 }

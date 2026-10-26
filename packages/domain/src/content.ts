@@ -1,7 +1,11 @@
 export type ContentStatus = 'draft' | 'needs_local_review' | 'pending_approval' | 'approved' | 'rejected' | 'stale' | 'exported';
 export type VariantReviewStatus = 'draft' | 'needs_local_review' | 'reviewed' | 'rejected';
+export type ContentLocale = 'zh-CN' | 'en' | 'bn';
+export type ContentFormat = 'text' | 'video';
 
 export interface ContentPackageData {
+  languages?: ContentLocale[];
+  format?: ContentFormat;
   brief_id: string;
   campaign_id: string;
   brand_revision_id: string;
@@ -20,6 +24,9 @@ export interface ContentPackageData {
 }
 
 export interface ContentBrief {
+  languages?: ContentLocale[];
+  format?: ContentFormat;
+  instruction?: string;
   id: string;
   tenantId: string;
   storeId: string;
@@ -50,6 +57,7 @@ export interface ContentRevision {
 }
 
 export interface ContentFacts {
+  storeProfileHash?: string;
   campaignRevision: number;
   brandRevisionIds: string[];
   productPriceRefs: Array<{ productId: string; priceVersionId: string }>;
@@ -117,12 +125,16 @@ export function validateContentPackage(data: unknown): string[] {
   for (const key of ['brief_id', 'campaign_id', 'brand_revision_id', 'target_metric', 'content_pillar', 'channel', 'operator_notes_zh']) if (typeof value[key] !== 'string' || !(value[key] as string).trim()) errors.push(`missing_${key}`);
   if (!Array.isArray(value.product_refs)) errors.push('product_refs_not_array');
   if (!Array.isArray(value.hook_variants) || !(value.hook_variants as unknown[]).every((item) => typeof item === 'string' && item.length > 0)) errors.push('hook_variants_invalid');
-  if (!Array.isArray(value.shot_list) || !(value.shot_list as unknown[]).length) errors.push('shot_list_invalid');
+  if (value.format !== undefined && !['text', 'video'].includes(String(value.format))) errors.push('format_invalid');
+  if (!Array.isArray(value.shot_list) || (value.format !== 'text' && !(value.shot_list as unknown[]).length)) errors.push('shot_list_invalid');
+  const languages = value.languages === undefined ? ['zh-CN', 'en', 'bn'] : value.languages;
+  if (!Array.isArray(languages) || !languages.length || new Set(languages).size !== languages.length || !languages.every(l => ['zh-CN', 'en', 'bn'].includes(l))) errors.push('languages_invalid');
   if (!Array.isArray(value.variants)) errors.push('variants_not_array');
   else {
     const locales = new Set((value.variants as any[]).map((item) => item?.locale));
-    for (const locale of ['zh-CN', 'en', 'bn']) if (!locales.has(locale)) errors.push(`variant_missing_${locale}`);
-    for (const variant of value.variants as any[]) if (!variant || typeof variant.title !== 'string' || typeof variant.caption !== 'string' || !['draft', 'needs_local_review', 'reviewed', 'rejected'].includes(variant.review_status)) errors.push('variant_invalid');
+    for (const locale of Array.isArray(languages) ? languages : []) if (!locales.has(locale)) errors.push(`variant_missing_${locale}`);
+    if ((value.variants as unknown[]).length !== (Array.isArray(languages) ? languages.length : 0) || locales.size !== (value.variants as unknown[]).length) errors.push('variants_language_mismatch');
+    for (const variant of value.variants as any[]) if (!variant || !Array.isArray(languages) || !languages.includes(variant.locale) || typeof variant.title !== 'string' || !variant.title.trim() || typeof variant.caption !== 'string' || !variant.caption.trim() || typeof variant.cta !== 'string' || !variant.cta.trim() || !['draft', 'needs_local_review', 'reviewed', 'rejected'].includes(variant.review_status)) errors.push('variant_invalid');
   }
   if (!Array.isArray(value.sources) || !(value.sources as any[]).every((source) => source && typeof source.source_id === 'string' && typeof source.revision_id === 'string' && typeof source.excerpt === 'string')) errors.push('sources_invalid');
   if (!Array.isArray(value.needs_input) || !Array.isArray(value.risk_flags)) errors.push('status_arrays_invalid');

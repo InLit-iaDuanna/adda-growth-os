@@ -152,11 +152,12 @@ export function buildControlProviderPrompt(evidence: ControlEvidence): string {
     '只输出 RouterResult JSON，不要 Markdown 或解释文字。',
     '输出必须是合法 JSON 对象；不要代码围栏、注释、NaN、尾逗号或对象外文字。不得输出 locked 或 allowed_reference_ids 顶层字段。',
     'locked 区块是服务端事实，只能用于生成引用；metricEvidence、sourceRecords、skill、limits 必须原样回传。',
+    '引用指标的 observation 只能原样复制 json_skeleton.observations 中的条目，text 必须精确为 metricKey=value（null 也必须保留为 null），sourceRefs 只能是该指标的单个 id；不能把指标改写为自然语言或计算新数值。',
     '观察、假设和 proposedActions 的 sourceRefs/evidenceRefs 只能引用 allowed_reference_ids；最多 3 个建议。每个建议必须完整包含 title、ownerUserId、dueAt、budgetMinor、guardrails、evidenceRefs 六个字段；ownerUserId 必须是 locked.owner_user_id，budgetMinor 必须为 0。',
-    '如果 required_needs_input 非空，status 必须是 needs_input；不能执行发送、支付、导出、SQL、shell 或任何外部动作。',
+    '如果 required_needs_input 非空，或任一 metricEvidence.quality 不是 verified（包括 missing/provisional），status 必须是 needs_input，hypotheses 和 proposedActions 必须为空数组；不能猜测数值、创建待办、执行发送、支付、导出、SQL、shell 或任何外部动作。',
     '<locked>', JSON.stringify(locked, null, 2), '</locked>',
     '<request_data>', JSON.stringify(request, null, 2), '</request_data>',
-    '<json_skeleton>', JSON.stringify({ skill: evidence.request.skill, status: evidence.needsInput.length ? 'needs_input' : 'completed', observations: [], hypotheses: [], proposedActions: [], metricEvidence: evidence.metrics, sourceRecords: evidence.records, needsInput: evidence.needsInput, limits: { maxSteps: evidence.request.maxSteps ?? 6, maxRetries: evidence.request.maxRetries ?? 2, deadlineSeconds: evidence.request.deadlineSeconds ?? 180, budgetMinor: 0 } }, null, 2), '</json_skeleton>'
+    '<json_skeleton>', JSON.stringify({ skill: evidence.request.skill, status: evidence.needsInput.length || evidence.metrics.some(metric => metric.quality !== 'verified') ? 'needs_input' : 'completed', observations: evidence.metrics.map(metric => ({ text: `${metric.metricKey}=${metric.value}`, sourceRefs: [metric.id] })), hypotheses: [], proposedActions: [], metricEvidence: evidence.metrics, sourceRecords: evidence.records, needsInput: evidence.needsInput, limits: { maxSteps: evidence.request.maxSteps ?? 6, maxRetries: evidence.request.maxRetries ?? 2, deadlineSeconds: evidence.request.deadlineSeconds ?? 180, budgetMinor: 0 } }, null, 2), '</json_skeleton>'
   ].join('\n');
 }
 

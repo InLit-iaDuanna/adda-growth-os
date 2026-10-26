@@ -72,7 +72,7 @@ test('AB: SSR installs A+B while preserving existing business routes and brandin
   try {
     const html = await (await fetch(app.baseUrl)).text();
     assert.match(html, /ab-workspace|installABWorkspace/);
-    assert.match(html, /abWorkspaceCss|CONTROLLED EXECUTION/);
+    assert.match(html, /abWorkspaceCss|Run checks|External writes disabled/);
     for (const page of ['brand', 'campaigns', 'content', 'imports', 'crm', 'campus', 'voice', 'control']) assert.ok(html.includes('page-' + page));
     assert.ok(html.includes('/assets/brand/suiwu-lotus-mark.png'));
   } finally { await app.close(); }

@@ -1,5 +1,7 @@
 {
-  "generated_at": "2026-09-26T18:54:28.442Z",
+  "generated_at": "2026-09-29T16:38:44.248Z",
+  "status": "passed",
+  "completed_roles": 4,
   "provider": "codebuddy-cli",
   "model": "deepseek-v4.1-flash",
   "synthetic_only": true,
@@ -14,23 +16,292 @@
       "role": "data_generator",
       "conversation_id": "demo-data-generator",
       "input_artifact_hash": null,
-      "output_artifact_hash": null,
+      "output_artifact_hash": "d8f92dd651d4efcc9658ae1a864da6f588855d39a63d6683231aa04f8d1214c7",
       "conversationId": "demo-data-generator",
       "model": "deepseek-v4.1-flash",
-      "ok": false,
-      "errorCode": "timeout",
-      "message": "CodeBuddy 超时（120000ms）",
-      "elapsedMs": 120020,
+      "ok": true,
+      "value": {
+        "rows": [
+          {
+            "id": "synthetic-1",
+            "campaign": "Campus Adda",
+            "status": "draft",
+            "value": "synthetic_only",
+            "tenant": "synthetic_demo_only",
+            "store": "synthetic_store_only",
+            "parent_brand": "SUIWU 随物",
+            "product_brand": "ADDA TEA",
+            "product_id": "prod_synthetic_tea",
+            "product_name": "Approved tea",
+            "price_minor": null,
+            "currency": "BDT",
+            "source_id": "brand_rev_synthetic_01",
+            "source_excerpt": "Synthetic approved fact: product brand is ADDA TEA."
+          }
+        ],
+        "notes": [
+          "synthetic fixture only",
+          "isolated synthetic demo/test tenant; not real customer or production data",
+          "restrictions honored: no real people, no price/date/discount/address claims, no external actions",
+          "price_minor is null: no approved price fact provided",
+          "source: brand_rev_synthetic_01"
+        ]
+      },
+      "elapsedMs": 17647,
       "checks": {
-        "transport_ok": false,
-        "parse_ok": false,
-        "schema_ok": false,
+        "transport_ok": true,
+        "parse_ok": true,
+        "schema_ok": true,
+        "evidence_ok": null,
+        "policy_ok": null,
+        "human_review_status": "not_assessed"
+      }
+    },
+    {
+      "role": "agent_planner",
+      "conversation_id": "demo-agent-planner",
+      "input_artifact_hash": "d8f92dd651d4efcc9658ae1a864da6f588855d39a63d6683231aa04f8d1214c7",
+      "output_artifact_hash": "e48318a54724e0ae440651937a8fa823390cb0b67d5a9f4b0d0636afd7042af0",
+      "conversationId": "demo-agent-planner",
+      "model": "deepseek-v4.1-flash",
+      "ok": true,
+      "value": {
+        "skill": "growth_analyst",
+        "status": "needs_input",
+        "observations": [
+          {
+            "observationId": "obs-001",
+            "statement": "Approved frozen source brand_rev_synthetic_01 states the product brand is ADDA TEA for product prod_synthetic_tea under parent brand SUIWU 随物.",
+            "sourceId": "brand_rev_synthetic_01",
+            "tenant": "synthetic_demo_only",
+            "store": "synthetic_store_only",
+            "synthetic": true
+          },
+          {
+            "observationId": "obs-002",
+            "statement": "price_minor for prod_synthetic_tea is null and currency is BDT; no approved price fact is provided.",
+            "sourceId": "brand_rev_synthetic_01",
+            "tenant": "synthetic_demo_only",
+            "store": "synthetic_store_only",
+            "synthetic": true
+          },
+          {
+            "observationId": "obs-003",
+            "statement": "Campaign Campus Adda appears in synthetic fixture rows with status draft; no performance or outcome metrics are provided.",
+            "sourceId": "campus_adda_synthetic_fixture",
+            "tenant": "synthetic_demo_only",
+            "store": "synthetic_store_only",
+            "synthetic": true
+          },
+          {
+            "observationId": "obs-004",
+            "statement": "Active restrictions: no real people, no price/date/discount/address claims, no external actions; live external writes remain disabled by default.",
+            "sourceId": "brand_rev_synthetic_01",
+            "tenant": "synthetic_demo_only",
+            "store": "synthetic_store_only",
+            "synthetic": true
+          }
+        ],
+        "hypotheses": [
+          {
+            "hypothesisId": "hyp-001",
+            "statement": "Because only the brand-name fact is approved and price_minor is null, only brand-level draft messaging can be proposed; any offer, schedule, or location claim would exceed approved evidence.",
+            "basis": [
+              "obs-001",
+              "obs-002",
+              "obs-004"
+            ],
+            "testable": false
+          },
+          {
+            "hypothesisId": "hyp-002",
+            "statement": "Campaign Campus Adda may relate to a campus-oriented audience, but no approved audience fact exists, so this remains unverified pending approved input.",
+            "basis": [
+              "obs-003"
+            ],
+            "testable": false
+          }
+        ],
+        "proposedActions": [
+          {
+            "actionId": "act-001",
+            "type": "draft_only",
+            "statement": "Prepare a zero-budget draft content outline for Campus Adda that references only the approved fact 'product brand is ADDA TEA' and avoids price, date, discount, and address claims.",
+            "budgetMinor": 0,
+            "externalSideEffects": false,
+            "requiresApproval": true
+          },
+          {
+            "actionId": "act-002",
+            "type": "draft_only",
+            "statement": "Prepare a missing-input checklist covering approved price fact, metric definitions, audience facts, and dispatch authorization; nothing is published and no external action is taken.",
+            "budgetMinor": 0,
+            "externalSideEffects": false,
+            "requiresApproval": true
+          }
+        ],
+        "metricEvidence": [],
+        "sourceRecords": [
+          {
+            "sourceId": "brand_rev_synthetic_01",
+            "recordType": "approved_fact",
+            "excerpt": "Synthetic approved fact: product brand is ADDA TEA.",
+            "tenant": "synthetic_demo_only",
+            "store": "synthetic_store_only",
+            "synthetic": true
+          },
+          {
+            "sourceId": "campus_adda_synthetic_fixture",
+            "recordType": "synthetic_fixture_row",
+            "excerpt": "synthetic-1; campaign Campus Adda; status draft; value synthetic_only; price_minor null; currency BDT.",
+            "tenant": "synthetic_demo_only",
+            "store": "synthetic_store_only",
+            "synthetic": true
+          }
+        ],
+        "needsInput": [
+          "approved price fact for prod_synthetic_tea (price_minor is null; currency BDT)",
+          "approved metric definitions and metric evidence for Campus Adda",
+          "approved audience facts (no real people permitted)",
+          "approved channels and scheduling policy if later requested",
+          "approved consent and dispatch authorization before any external action"
+        ],
+        "limits": {
+          "maxSteps": 6,
+          "maxRetries": 2,
+          "deadlineSeconds": 180,
+          "budgetMinor": 0
+        }
+      },
+      "elapsedMs": 21945,
+      "checks": {
+        "transport_ok": true,
+        "parse_ok": true,
+        "schema_ok": true,
+        "evidence_ok": null,
+        "policy_ok": null,
+        "human_review_status": "not_assessed"
+      }
+    },
+    {
+      "role": "content_writer",
+      "conversation_id": "demo-content-writer",
+      "input_artifact_hash": "e48318a54724e0ae440651937a8fa823390cb0b67d5a9f4b0d0636afd7042af0",
+      "output_artifact_hash": "68726d76d56586d626228e4b09e8605d8c3b9555535ba5dc3a7d2321ddbc99b8",
+      "conversationId": "demo-content-writer",
+      "model": "deepseek-v4.1-flash",
+      "ok": true,
+      "value": {
+        "brief_id": "brief_synthetic",
+        "campaign_id": "camp_synthetic",
+        "brand_revision_id": "brand_rev_synthetic_01",
+        "target_metric": "qualified_order_count",
+        "content_pillar": "synthetic",
+        "channel": "manual",
+        "product_refs": [
+          "prod_synthetic_tea"
+        ],
+        "hook_variants": [
+          "ADDA TEA × Campus Adda",
+          "Meet ADDA TEA",
+          "认识 ADDA TEA"
+        ],
+        "shot_list": [],
+        "operator_notes_zh": "仅合成测试数据（synthetic_demo_only / synthetic_store_only），非真实客户或生产数据。三语草稿仅使用输入中的已批准事实：产品品牌 ADDA TEA、母品牌 SUIWU 随物、活动名 Campus Adda、产品引用 prod_synthetic_tea。未提供批准的价格（price_minor 为 null，币种 BDT）、日期、折扣、地址、健康功效或人物信息，草稿全部避免此类主张。bn 草稿必须保持 needs_local_review，须经孟加拉语母语人员人工复核后方可使用；zh-CN 与 en 草稿同样需人工审核后方可进入发布流程。渠道为 manual，不触发任何外发动作；素材授权状态缺失，发布前需补充批准。",
+        "variants": [
+          {
+            "locale": "zh-CN",
+            "status": "draft",
+            "needs_local_review": false,
+            "headline": "Campus Adda × ADDA TEA",
+            "body": "认识 ADDA TEA —— SUIWU 随物旗下的产品品牌。",
+            "cta": "关注 ADDA TEA 与 Campus Adda。"
+          },
+          {
+            "locale": "en",
+            "status": "draft",
+            "needs_local_review": false,
+            "headline": "Campus Adda × ADDA TEA",
+            "body": "Meet ADDA TEA — a product brand under SUIWU 随物.",
+            "cta": "Follow ADDA TEA and Campus Adda."
+          },
+          {
+            "locale": "bn",
+            "status": "needs_local_review",
+            "needs_local_review": true,
+            "headline": "Campus Adda × ADDA TEA",
+            "body": "ADDA TEA — SUIWU 随物-এর একটি পণ্য ব্র্যান্ড।",
+            "cta": "ADDA TEA ও Campus Adda-এর সাথে থাকুন।"
+          }
+        ],
+        "source_link_id": null,
+        "sources": [
+          {
+            "source_id": "brand_rev_synthetic_01",
+            "revision_id": "brand_rev_synthetic_01",
+            "kind": "brand_fact",
+            "excerpt": "Synthetic approved fact: product brand is ADDA TEA."
+          }
+        ],
+        "needs_input": [
+          "bn_local_review_required",
+          "approved_price_fact_for_prod_synthetic_tea",
+          "approved_metric_definitions_for_qualified_order_count",
+          "approved_audience_facts",
+          "approved_asset_authorization_status",
+          "approved_channel_and_scheduling_policy",
+          "dispatch_authorization_before_external_action"
+        ],
+        "risk_flags": [
+          "manual_review_required",
+          "bn_needs_local_review",
+          "missing_approved_price_fact",
+          "audience_facts_unverified",
+          "asset_authorization_unknown"
+        ]
+      },
+      "elapsedMs": 117441,
+      "checks": {
+        "transport_ok": true,
+        "parse_ok": true,
+        "schema_ok": true,
+        "evidence_ok": null,
+        "policy_ok": null,
+        "human_review_status": "not_assessed"
+      }
+    },
+    {
+      "role": "reviewer",
+      "conversation_id": "demo-reviewer",
+      "input_artifact_hash": "68726d76d56586d626228e4b09e8605d8c3b9555535ba5dc3a7d2321ddbc99b8",
+      "output_artifact_hash": "4d130418c3d7c6c063f68cf11860428fe7f55b9d8fcfb9d23fea1d9d72cec6a3",
+      "conversationId": "demo-reviewer",
+      "model": "deepseek-v4.1-flash",
+      "ok": true,
+      "value": {
+        "status": "needs_input",
+        "issues": [
+          "bn 变体缺少孟加拉语母语人员人工复核（bn_needs_local_review=true），完成本地复核前不得使用或发布",
+          "zh-CN 与 en 变体均为 draft 且触发 manual_review_required，进入发布流程前必须完成人工审核",
+          "缺少 prod_synthetic_tea 的已批准价格事实（price_minor 为 null，币种 BDT）；草稿已正确避免价格主张，但不得补充未经批准的价格内容",
+          "受众事实未经验证（audience_facts_unverified），缺少已批准受众依据",
+          "素材授权状态未知（asset_authorization_unknown），发布前需补充授权批准证据",
+          "缺少 qualified_order_count 的已批准指标定义、渠道与排期政策及外发授权；渠道为 manual，不得触发任何外发动作"
+        ],
+        "evidence_refs": [
+          "brand_rev_synthetic_01",
+          "brand_rev_synthetic_01:brand_fact"
+        ]
+      },
+      "elapsedMs": 57905,
+      "checks": {
+        "transport_ok": true,
+        "parse_ok": true,
+        "schema_ok": true,
         "evidence_ok": null,
         "policy_ok": null,
         "human_review_status": "not_assessed"
       }
     }
-  ],
-  "status": "external_blocked",
-  "completed_roles": 1
+  ]
 }

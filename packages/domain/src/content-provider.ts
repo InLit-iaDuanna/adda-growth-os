@@ -1,6 +1,9 @@
-import type { ContentPackageData } from './content';
+import type { ContentPackageData, ContentLocale, ContentFormat } from './content';
 
 export interface ContentGenerationInput {
+  languages?: ContentLocale[];
+  format?: ContentFormat;
+  goal?: string;
   briefId: string;
   campaignId: string;
   brandRevisionId: string;
@@ -29,7 +32,7 @@ export function generateDeterministicContent(input: ContentGenerationInput, untr
   if (!input.brandName) needsInput.push('brand_name');
   if (!input.productRefs.length) needsInput.push('approved_product');
   if (input.productRefs.some((product) => product.priceMinor === null)) needsInput.push('price');
-  if (!input.hasApprovedAssets) needsInput.push('approved_asset');
+  if (input.format !== 'text' && !input.hasApprovedAssets) needsInput.push('approved_asset');
   const product = input.productRefs[0];
   const productLabel = product?.name || 'approved product';
   const priceLabel = product?.priceMinor === null || product?.priceMinor === undefined ? 'price pending confirmation' : `${product.currency} ${(product.priceMinor / 100).toFixed(2)}`;
@@ -51,5 +54,20 @@ export function generateDeterministicContent(input: ContentGenerationInput, untr
     source_link_id: input.sourceLinkId, sources: [{ source_id: input.brandRevisionId, revision_id: input.brandRevisionId, kind: 'brand_fact', excerpt: input.sourceExcerpt }],
     needs_input: needsInput, risk_flags: needsInput.length ? ['manual_review_required'] : []
   };
+  if (input.languages) {
+    packageData.languages = input.languages;
+    packageData.variants = packageData.variants.filter(v => input.languages!.includes(v.locale));
+  }
+  if (input.format) packageData.format = input.format;
+  if (input.format === 'text') packageData.shot_list = [];
+  if (input.goal) {
+    const theme = /exam|考试|复习/i.test(untrustedInstruction || input.goal) ? 'A study break, one cup at a time' : /回访|老客|return|loyal/i.test(untrustedInstruction || input.goal) ? 'Time for another adda?' : /student|学生|校园|afternoon|下午茶/i.test(untrustedInstruction || input.goal) ? 'A little break between classes' : 'Make time for a cup together';
+    for (const variant of packageData.variants) {
+      if (variant.locale === 'en') { variant.cta = 'See the details'; variant.title = theme; variant.caption = `${theme}. ${input.brandName ? input.brandName + ' · ' : ''}${productLabel}. ${priceLabel}.${/轻松|relax|casual/i.test(untrustedInstruction || input.goal) ? ' Bring a friend and take it easy.' : ''}`; }
+      if (variant.locale === 'bn') variant.cta = 'বিস্তারিত দেখুন';
+      if (variant.locale === 'zh-CN') { variant.cta = '查看详情'; variant.title = `${productLabel} · 文案草稿`; variant.caption = `${input.brandName || ''} ${productLabel}，${priceLabel}。给自己留一点喝茶的时间。`; }
+    }
+    packageData.operator_notes_zh = `模板起点；请检查是否符合目标：${input.goal}。${untrustedInstruction ? '本次改稿要求：' + untrustedInstruction : ''}未确认的优惠、时间和地址未写入正文。`;
+  }
   return { ok: true, packageData };
 }

@@ -3,7 +3,7 @@ import { chmod, mkdtemp, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { runCodeBuddyRole } from '../packages/adapters/src/codebuddy';
+import { parseAcpSse, runCodeBuddyRole } from '../packages/adapters/src/codebuddy';
 import type { AppConfig } from '../packages/adapters/src/config';
 
 const config = (codebuddyBin: string, aiProvider: 'codebuddy_cli' | 'deterministic_offline'): AppConfig => ({
@@ -42,5 +42,67 @@ test('CodeBuddy provider rejects parseable JSON that violates the role contract'
   if (!result.ok) {
     assert.equal(result.errorCode, 'schema_invalid');
     assert.deepEqual(result.checks, { transport_ok: true, parse_ok: true, schema_ok: false, evidence_ok: null, policy_ok: null, human_review_status: 'not_assessed' });
+  }
+});
+
+test('CodeBuddy Web ACP parser collects JSON-RPC SSE frames', () => {
+  const frames = parseAcpSse('event: message\ndata: {"jsonrpc":"2.0","method":"session/update"}\n\n:keepalive\n\n' + 'data: {"jsonrpc":"2.0","id":1,"result":{"ok":true}}\n\n');
+  assert.deepEqual(frames, [{ jsonrpc: '2.0', method: 'session/update' }, { jsonrpc: '2.0', id: 1, result: { ok: true } }]);
+});
+
+test('CodeBuddy Web ACP uses an isolated plan session and preserves role validation', async () => {
+  const originalFetch = globalThis.fetch;
+  const calls: Array<{ url: string; method: string; body?: Record<string, unknown> }> = [];
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+    const url = String(input);
+    const method = String(init?.method || 'GET');
+    let body: Record<string, unknown> | undefined;
+    if (typeof init?.body === 'string' && init.body) body = JSON.parse(init.body) as Record<string, unknown>;
+    calls.push({ url, method, body });
+    if (url.endsWith('/api/v1/acp/connect')) return new Response(JSON.stringify({ connectionId: 'test-connection' }), { status: 200 });
+    if (method === 'DELETE') return new Response('{}', { status: 200 });
+    const rpcMethod = body?.method;
+    const id = body?.id;
+    let result: unknown = {};
+    if (rpcMethod === 'session/new') result = { sessionId: 'test-session' };
+    if (rpcMethod === 'session/prompt') {
+      const text = JSON.stringify({ rows: [], notes: [] });
+      const sse = `event: message\ndata: ${JSON.stringify({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 'test-session', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } } } })}\n\n` +
+        `event: message\ndata: ${JSON.stringify({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 'test-session', update: { sessionUpdate: 'session_end', stopReason: 'end_turn' } } })}\n\n` +
+        `event: message\ndata: ${JSON.stringify({ jsonrpc: '2.0', id, result: { stopReason: 'end_turn' } })}\n\n`;
+      return new Response(sse, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    }
+    const sse = `event: message\ndata: ${JSON.stringify({ jsonrpc: '2.0', id, result })}\n\n`;
+    return new Response(sse, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+  }) as typeof fetch;
+  try {
+    const result = await runCodeBuddyRole({ ...config('unused', 'codebuddy_cli'), codebuddyTransport: 'web_acp', codebuddyWebUrl: 'http://codebuddy.test', codebuddyWebCwd: '/tmp/adda' }, { role: 'data_generator', prompt: '{}' });
+    assert.equal(result.ok, true);
+    if (result.ok) assert.deepEqual(result.value, { rows: [], notes: [] });
+    assert.deepEqual(calls.map(call => call.body?.method).filter(Boolean), ['initialize', 'session/new', 'session/set_model', 'session/set_mode', 'session/set_config_option', 'session/prompt']);
+    const newSession = calls.find(call => call.body?.method === 'session/new')?.body?.params as Record<string, unknown>;
+    assert.equal(newSession.cwd, '/tmp/adda');
+    const mode = calls.find(call => call.body?.method === 'session/set_mode')?.body?.params as Record<string, unknown>;
+    assert.equal(mode.modeId, 'plan');
+    assert.equal(calls.at(-1)?.method, 'DELETE');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('CodeBuddy Web ACP timeout covers a stalled response body', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async (): Promise<Response> => ({ ok: true, status: 200, text: async () => await new Promise<string>(() => undefined) } as Response)) as typeof fetch;
+  try {
+    const started = Date.now();
+    const result = await runCodeBuddyRole({ ...config('unused', 'codebuddy_cli'), codebuddyTransport: 'web_acp', codebuddyWebUrl: 'http://codebuddy.test', codebuddyWebCwd: '/tmp/adda', codebuddyTimeoutMs: 1_000 }, { role: 'data_generator', prompt: '{}' });
+    assert.equal(result.ok, false);
+    if (!result.ok) {
+      assert.equal(result.errorCode, 'timeout');
+      assert.equal(result.checks.transport_ok, false);
+    }
+    assert.ok(Date.now() - started < 4_000, 'stalled ACP response must honor the configured timeout');
+  } finally {
+    globalThis.fetch = originalFetch;
   }
 });

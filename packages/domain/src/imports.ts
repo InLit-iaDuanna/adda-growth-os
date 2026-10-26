@@ -75,6 +75,7 @@ export interface ImportRowError {
 }
 
 export interface ImportBatch {
+  assistantScope?: { currency: string; timezone: string };
   id: string;
   tenantId: string;
   storeId: string;

@@ -149,6 +149,8 @@ export interface Job {
 }
 
 export interface DatabaseState {
+  workTasks?: import('./work-tasks').WorkTask[];
+  taskModelSettings?: import('./work-tasks').TaskModelSettings[];
   schemaVersion: number;
   initializedAt: string;
   tenants: Tenant[];

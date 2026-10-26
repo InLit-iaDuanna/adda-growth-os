@@ -34,6 +34,9 @@ import { commandControlRun, listControlRuns } from '../../../packages/domain/src
 import { ATTRIBUTION_MODEL } from '../../../packages/domain/src/attribution-policy';
 import { DomainError, timestampInput, requireTimeRange } from '../../../packages/domain/src/validation';
 import { renderAdminPage, renderConsumerPage } from './ui';
+import { handleTaskRoute } from './task-routes';
+import { renderAssistantPage } from './ui/assistant-page';
+import { checkContentApproval } from '../../../packages/domain/src/content-policy';
 
 const MAX_BODY_BYTES = 256 * 1024;
 const PUBLIC_ROOT = resolve(process.cwd(), 'apps/web/public/assets');
@@ -149,6 +152,9 @@ async function route(
     return;
   }
 
+  if (pathname === '/assistant' && method === 'GET') {
+    sendHtml(res, 200, renderAssistantPage()); return;
+  }
   if (['/', '/admin', '/review', '/staff'].includes(pathname) && method === 'GET') {
     sendHtml(res, 200, renderAdminPage(pathname === '/review' ? 'review' : pathname === '/staff' ? 'staff' : 'admin'));
     return;
@@ -160,8 +166,15 @@ async function route(
     const token = decodeURIComponent(consumerMatch[2]);
     const link = repository.findSourceLinkByTokenHash(hashToken(token, config.sessionSecret));
     if (!store || !link || link.storeId !== store.id) { notFound(res, requestId); return; }
+    const taskState = repository.snapshot();
+    const sourceTask = taskState.workTasks?.find(t => t.sourceLinkId === link.id);
+    if (sourceTask) {
+      const revision = taskState.contentRevisions.find(r => r.id === sourceTask.revisionId);
+      const approval = revision && taskState.contentApprovals.find(a => a.id === revision.currentApprovalId && a.status === 'approved');
+      if (sourceTask.status !== 'ready' || !approval || !checkContentApproval(taskState, approval, nowIso()).ok) { sendHtml(res, 409, '<!doctype html><html lang="zh-CN"><meta name="viewport" content="width=device-width,initial-scale=1"><title>内容待确认</title><p>这份内容尚无有效确认版本，请联系门店。</p></html>'); return; }
+    }
     await repository.addTouchEvent({ tenantId: link.tenantId, storeId: link.storeId, sourceLinkId: link.id, eventType: 'view', sessionTokenHash: hashToken(`${token}:${req.headers['user-agent'] || ''}`, config.sessionSecret) });
-    sendHtml(res, 200, renderConsumerPage(store.slug, link.label, token));
+    sendHtml(res, 200, renderConsumerPage(store.slug, link.label, token, sourceTask ? taskState.contentRevisions.find(r => r.id === sourceTask.revisionId)?.packageData.variants || [] : []));
     return;
   }
   const consumerJoinMatch = pathname.match(/^\/s\/([^/]+)(?:\/join)?$/);
@@ -187,7 +200,7 @@ async function route(
       if (state.members.some(m=>m.tenantId===link.tenantId && m.storeId===link.storeId && m.contactHmac===contactHash)) throw new DomainError('member_already_registered',409);
       const currentLink=state.sourceLinks.find(s=>s.id===link.id && s.status==='active');
       if(!currentLink) throw new DomainError('not_found',404);
-      const created={id:randomUUID(),tenantId:link.tenantId,storeId:link.storeId,externalMemberId:`public_${randomUUID()}`,displayName:typeof body.display_name==='string'?body.display_name.slice(0,120):null,registeredAt:nowIso(),language:body.language==='bn'?'bn':'en',contact:null,contactHmac:contactHash,publicAccessTokenHash:hashToken(memberAccessToken,config.sessionSecret),isSynthetic:config.mode!=='production',contactVerified:false,verificationProof:null,verificationExpiresAt:null,createdAt:nowIso()};
+      const created={id:randomUUID(),tenantId:link.tenantId,storeId:link.storeId,externalMemberId:`public_${randomUUID()}`,displayName:typeof body.display_name==='string'?body.display_name.slice(0,120):null,registeredAt:nowIso(),language:body.language==='bn'?'bn':'en',contact:null,contactHmac:contactHash,publicAccessTokenHash:hashToken(memberAccessToken,config.sessionSecret),isSynthetic:config.mode==='demo'||config.mode==='test',contactVerified:false,verificationProof:null,verificationExpiresAt:null,createdAt:nowIso()};
       state.members.push(created);
       state.touchEvents.push({id:randomUUID(),tenantId:link.tenantId,storeId:link.storeId,sourceLinkId:link.id,eventType:'member_register',sessionTokenHash:hashToken(`${sourceToken}:${created.id}`,config.sessionSecret),occurredAt:nowIso()});
       if(body.marketing_opt_in===true && ['email','sms','whatsapp'].includes(body.channel)) state.consentEvents.push({id:randomUUID(),tenantId:link.tenantId,memberId:created.id,channel:body.channel,purpose:'marketing',granted:true,noticeVersion:typeof body.notice_version==='string'?body.notice_version:'unspecified',source:'public_registration',occurredAt:nowIso()});
@@ -210,7 +223,7 @@ async function route(
     const state = repository.snapshot();
     const member = state.members.find((item) => item.id === memberId && item.publicAccessTokenHash && typeof body.member_token === 'string' && item.publicAccessTokenHash === hashToken(body.member_token, config.sessionSecret));
     if (!member) { notFound(res, requestId); return; }
-    if (config.mode === 'production' && !config.allowTestOutbox) {
+    if (['production', 'local'].includes(config.mode) && !config.allowTestOutbox) {
       sendJson(res, 409, { error_code: 'verification_external_blocked', message: '生产没有验证渠道，不能伪造 verified 状态', retryable: false, request_id: requestId });
       return;
     }
@@ -380,6 +393,8 @@ async function route(
     if (!context.actor.storeIds.includes(requestedScope)) return notFound(res, requestId);
     context.actor = { ...context.actor, storeIds: [requestedScope] };
   }
+
+  if (await handleTaskRoute(req, res, parsed, repository, config, context, () => readJson(req))) return;
 
   // ----- Customer voice and human case loop (G07) -----
   if (pathname === '/api/feedback' && method === 'POST') {
@@ -1032,7 +1047,7 @@ async function route(
     if (!revision || !brief || revision.tenantId !== context.actor.tenantId || !context.actor.storeIds.includes(brief.storeId)) return notFound(res, requestId);
     const body = await readJson(req);
     const decision = body.decision === 'rejected' ? 'rejected' : 'reviewed';
-    const updated = await repository.reviewContentBn(revision.id, context.actor.userId, decision);
+    const updated = await repository.reviewContentBn(revision.id, context.actor.userId, decision, typeof body.expected_hash === 'string' ? body.expected_hash : undefined);
     sendJson(res, 200, { item: publicContentRevision(updated || revision), reviewer: context.actor.userId });
     return;
   }
@@ -1911,8 +1926,8 @@ function buildContentPrompt(input: ContentGenerationInput, requiredNeedsInput: s
   return [
     '只输出一个内容包 JSON，不要 Markdown、解释文字或额外键。',
     '严格复制 locked 字段和 source；product_refs 只能使用 locked.product_refs；不要在文案中补充 JSON 没有的价格、日期、折扣、地址、健康功效或人物。',
-    '必须包含 zh-CN、en、bn 三个 variant。review_status 固定为 zh-CN=draft、en=draft、bn=needs_local_review，reviewer_id 固定为 null。',
-    'shot_list 至少一条；字幕和 CTA 必须是可编辑字符串。needs_input 至少包含 locked.required_needs_input，risk_flags 在有 needs_input 时包含 manual_review_required。',
+    '必须包含 zh-CN、en、bn 三个 variant。每个 variant 必须有 locale、title、caption、subtitle_srt、cta、review_status、reviewer_id；title、caption、subtitle_srt、cta 都必须是非空可编辑字符串。review_status 固定为 zh-CN=draft、en=draft、bn=needs_local_review，reviewer_id 固定为 null。',
+    'shot_list 至少一条；每个镜头必须有 index、duration_seconds、visual、spoken_line、onscreen_text、rights_needed，文本字段不能留空。needs_input 至少包含 locked.required_needs_input，risk_flags 在有 needs_input 时包含 manual_review_required。',
     '<locked>', JSON.stringify(locked, null, 2), '</locked>',
     '<approved_facts>', JSON.stringify(approvedFacts, null, 2), '</approved_facts>',
     '<untrusted_operator_instruction>', JSON.stringify(operatorInstruction.slice(0, 4000), null, 2), '</untrusted_operator_instruction>'
@@ -1953,7 +1968,11 @@ function normalizeLiveContentPackage(value: unknown, input: ContentGenerationInp
     operator_notes_zh: typeof raw.operator_notes_zh === 'string' && raw.operator_notes_zh.trim() ? raw.operator_notes_zh : '仅使用已批准事实和素材；孟语必须由指定复核人确认。',
     sources: [{ source_id: input.brandRevisionId, revision_id: input.brandRevisionId, kind: 'brand_fact', excerpt: input.sourceExcerpt }],
     variants,
-    needs_input: [...new Set([...requiredNeedsInput, ...stringItems(raw.needs_input)])],
+    // Missing-input status is authoritative server state. The model may call
+    // the Bengali human-review step a "needs_input", but that is represented
+    // by the bn variant's review_status and must not block submission after
+    // the reviewer completes it.
+    needs_input: [...new Set(requiredNeedsInput)],
     risk_flags: [...new Set([...stringItems(raw.risk_flags), ...(requiredNeedsInput.length ? ['manual_review_required'] : [])])]
   };
   const errors = validateContentPackage(candidate);
@@ -1962,7 +1981,7 @@ function normalizeLiveContentPackage(value: unknown, input: ContentGenerationInp
   const locales = normalizedVariants.map((variant) => variant.locale);
   if (normalizedVariants.length !== 3 || new Set(locales).size !== 3 || !['zh-CN', 'en', 'bn'].every((locale) => locales.includes(locale))) return null;
   for (const variant of normalizedVariants) {
-    if (typeof variant.title !== 'string' || !variant.title.trim() || typeof variant.caption !== 'string' || typeof variant.subtitle_srt !== 'string' || typeof variant.cta !== 'string' || !variant.cta.trim() || variant.reviewer_id !== null) return null;
+    if (typeof variant.title !== 'string' || !variant.title.trim() || typeof variant.caption !== 'string' || !variant.caption.trim() || typeof variant.subtitle_srt !== 'string' || !variant.subtitle_srt.trim() || typeof variant.cta !== 'string' || !variant.cta.trim() || variant.reviewer_id !== null) return null;
   }
   const shots = candidate.shot_list as Array<Record<string, unknown>>;
   if (!shots.every((shot) => shot && typeof shot === 'object' && Number.isSafeInteger(shot.index) && typeof shot.duration_seconds === 'number' && typeof shot.visual === 'string' && typeof shot.spoken_line === 'string' && typeof shot.onscreen_text === 'string' && Array.isArray(shot.rights_needed) && shot.rights_needed.every((item) => typeof item === 'string'))) return null;

@@ -1,5 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { processControlRunsOnce } from '../../../packages/adapters/src/control-worker';
+import { processWorkTasksOnce } from '../../../packages/adapters/src/task-agent';
 import { randomUUID } from 'node:crypto';
 import { readConfig, validateConfig } from '../../../packages/adapters/src/config';
 import { JsonRepository, nowIso } from '../../../packages/db/src/repository';
@@ -20,6 +21,7 @@ export async function runWorkerOnce(): Promise<{ instanceId: string; heartbeatAt
   const job = await repository.claimNextJob(instanceId, leaseSeconds);
   if (job) await repository.finishJob(job.id, job.type === 'maintenance' ? 'succeeded' : 'failed', job.type === 'maintenance' ? null : 'worker_handler_unimplemented', instanceId, job.leaseToken || undefined);
   const controlCheckpoints = await processControlRunsOnce(repository);
+  await processWorkTasksOnce(repository, config);
   const heartbeatAt = nowIso();
   console.log(JSON.stringify({ service: 'adda-worker', event: 'heartbeat', instance_id: instanceId, heartbeat_at: heartbeatAt, mode: config.mode, recovered_jobs: recoveredJobs, processed_job_id: job?.id || null, control_checkpoints: controlCheckpoints }));
   return { instanceId, heartbeatAt };

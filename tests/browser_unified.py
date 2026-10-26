@@ -8,7 +8,8 @@ redirects, CSP or native navigation, and is reported separately from E2E.
 No API success or business payload is mocked. --dom-harness never alters the
 application's source code or Chromium policy.
 
-Prerequisites: npm run build; pip install playwright requests; Chromium.
+Prerequisites: npm run build; python3 -m pip install -r requirements-browser.txt;
+python3 -m playwright install chromium.
 """
 from __future__ import annotations
 import argparse, base64, datetime, json, mimetypes, re, subprocess, sys, time
@@ -50,6 +51,10 @@ class Surface:
         self.errors = []
         self.page.on('pageerror', lambda error: self.errors.append(str(error)))
         self.http = requests.Session()
+        # The fixture is always loopback-only. Do not let a workstation HTTP
+        # proxy intercept its synthetic requests (especially under escalated
+        # test execution where NO_PROXY may be unset).
+        self.http.trust_env = False
         self.calls = []
         self.fail_reads: set[str] = set()
         if args.dom_harness:
@@ -107,11 +112,56 @@ class Surface:
         record(role + ' real login and scoped render', not self.errors, self.errors.copy())
 
     def go(self, name):
-        nav = self.page.locator('.nav button[data-page="' + name + '"]')
+        groups = {
+            'overview': ('home', None), 'home': ('home', None),
+            'growth': ('growth', None), 'campaigns': ('growth', 'campaigns'),
+            'content': ('growth', 'content'), 'campus': ('growth', 'campus'),
+            'customers': ('customers', None), 'crm': ('customers', 'crm'),
+            'voice': ('customers', 'voice'), 'data': ('data', None),
+            'imports': ('data', 'imports'), 'control': ('data', 'control'),
+            'store': ('store', None), 'cashier': ('store', 'cashier'),
+            'brand': ('brand', None), 'review': ('review', None),
+        }
+        if name == 'orchestration':
+            self.go('home')
+            self.page.locator('[data-ab-action=open-runs]').first.click()
+            expect(self.page.locator('#page-orchestration')).to_be_visible()
+            self.page.wait_for_timeout(160)
+            return
+        if name == 'review':
+            entry = self.page.locator('#review-entry')
+            if entry.is_visible():
+                entry.click()
+                expect(self.page.locator('#page-review')).to_be_visible()
+                self.page.wait_for_timeout(160)
+                return
+        route, child = groups.get(name, (name, None))
+        nav = self.page.locator('.nav button[data-page="' + route + '"]')
         if not nav.is_visible():
             self.page.locator('#nav-toggle').click()
+        if not nav.is_visible():
+            # Review/staff surfaces intentionally hide the cross-workspace
+            # navigation; use the same hash router for an authorized legacy
+            # detail view.
+            self.page.evaluate("(route) => { history.pushState(null,'','#'+route); window.dispatchEvent(new PopStateEvent('popstate')); }", name)
+            expect(self.page.locator('#page-' + name)).to_be_visible()
+            self.page.wait_for_timeout(160)
+            return
         nav.click()
-        expect(self.page.locator('#page-' + name)).to_be_visible()
+        if child:
+            card = self.page.locator('#page-' + route + ' button[data-page="' + child + '"]').first
+            if card.count() and card.is_visible():
+                card.click()
+            else:
+                task_for = {'campaigns': 'campaign', 'content': 'content', 'crm': 'outreach', 'voice': 'feedback', 'imports': 'import'}.get(child)
+                if task_for:
+                    self.page.locator('#page-' + route + ' button[data-task="' + task_for + '"]').first.click()
+                    expect(self.page.locator('dialog')).to_be_visible()
+                    self.page.locator('dialog [data-task-page]').click()
+        view = 'overview' if route == 'home' else route
+        if child:
+            view = child
+        expect(self.page.locator('#page-' + view)).to_be_visible()
         self.page.wait_for_timeout(160)
 
     def fits(self, name):
@@ -137,14 +187,44 @@ class Surface:
 error = None
 try:
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=args.chromium, headless=True,
-                                    args=['--no-sandbox'])
+        launch_options = {'headless': True, 'args': ['--no-sandbox']}
+        # Keep support for a system Chromium override, while making the
+        # checked-in Playwright setup work on machines without /usr/bin/chromium.
+        if args.chromium and Path(args.chromium).exists():
+            launch_options['executable_path'] = args.chromium
+        browser = pw.chromium.launch(**launch_options)
         admin = Surface(browser)
         admin.screenshot('login-desktop')
         admin.login()
-        admin.go('overview'); admin.screenshot('home-desktop')
+        admin.go('home'); admin.screenshot('home-desktop')
         record('homepage has real campaign name, not a bare UUID',
                'QA 合成活动' in admin.page.locator('#ab-home').inner_text())
+        admin.go('growth')
+        campaign_task = admin.page.locator('#page-growth button[data-task="campaign"]').first
+        campaign_task.click()
+        expect(admin.page.locator('dialog')).to_be_visible()
+        record('task dialog moves the existing campaign form into the primary flow',
+               admin.page.locator('dialog #campaign-form').is_visible() and
+               admin.page.locator('dialog [data-task-next]').is_visible())
+        admin.page.locator('dialog #campaign-form [name=name]').fill('QA dialog campaign')
+        admin.page.locator('dialog #campaign-form [name=objective]').fill('qualified_order_count')
+        admin.page.locator('dialog #campaign-form button').click()
+        expect(admin.page.locator('dialog [data-task-step="1"]')).to_be_visible()
+        record('task dialog submits the existing campaign API and advances one step')
+        admin.page.keyboard.press('Escape')
+        expect(admin.page.locator('dialog')).to_have_count(0)
+        record('task dialog Escape restores the invoking task focus',
+               admin.page.evaluate("document.activeElement?.dataset.task==='campaign'") )
+        admin.go('data')
+        import_task = admin.page.locator('#page-data button[data-task="import"]').first
+        import_task.click()
+        expect(admin.page.locator('dialog #import-form')).to_be_visible()
+        admin.page.locator('dialog #import-form button:not([type=button])').first.click()
+        expect(admin.page.locator('#notice.error')).to_be_visible()
+        record('task dialog keeps server/form errors visible without closing',
+               admin.page.locator('dialog').is_visible() and
+               'CSV' in admin.page.locator('#notice').inner_text())
+        admin.page.keyboard.press('Escape')
         admin.go('orchestration')
         admin.page.locator('[data-ab-action=new]').click()
         expect(admin.page.locator('dialog')).to_be_visible()
@@ -171,13 +251,13 @@ try:
         record('orchestration switches to English')
         admin.page.locator('#lang-zh').click()
 
-        pages=['overview','orchestration','content','imports','brand','campaigns','crm','campus','voice','control','cashier']
+        pages=['home','review','orchestration','growth','customers','data','store','brand','content','imports','crm','campus','voice','control','cashier']
         for width in [1500,1024,768,390,360]:
             admin.page.set_viewport_size({'width':width,'height':950})
             for name in pages:
                 admin.go(name);admin.fits(f'{name}/{width}')
             if width==390:
-                admin.go('overview');admin.screenshot('home-mobile')
+                admin.go('home');admin.screenshot('home-mobile')
                 admin.go('orchestration');admin.screenshot('orchestration-mobile')
         record('all management views have no browser JavaScript errors', not admin.errors, admin.errors)
         admin.page.set_viewport_size({'width':1500,'height':1000})
@@ -195,10 +275,19 @@ try:
         record('editor saves with expected hash; old local review reset')
 
         reviewer=Surface(browser,'/review');reviewer.login('reviewer')
-        expect(reviewer.page.locator('#page-content')).to_be_visible()
+        expect(reviewer.page.locator('#page-review')).to_be_visible()
         record('review surface removes generation and owner approval controls',
                not reviewer.page.locator('#content-form').is_visible() and
                reviewer.page.locator('[data-action=content-approve]').count()==0)
+        reviewer.load('/staff')
+        expect(reviewer.page.locator('#page-access-denied')).to_be_visible()
+        record('reviewer cannot enter the cashier surface',
+               not reviewer.page.locator('#cashier-reserve-form').is_visible() and
+               reviewer.page.locator('.nav button[data-page]:visible').count()==0)
+        reviewer.load('/review')
+        expect(reviewer.page.locator('#page-review')).to_be_visible()
+        reviewer.page.locator('#page-review button[data-page="content"]').first.click()
+        expect(reviewer.page.locator('#page-content')).to_be_visible()
         reviewer.page.locator('[data-action=content-review]').first.click()
         reviewer.page.wait_for_timeout(600)
         record('local reviewer completes Bengali review via existing API')
@@ -226,6 +315,11 @@ try:
         expect(admin.page.locator('dialog')).to_have_count(0)
         expect(admin.page.locator('#content-list')).to_contain_text('rejected')
         record('rejection dialog persists reason and removes pending approval')
+
+        manager=Surface(browser,'/admin');manager.login('manager')
+        expect(manager.page.locator('#page-overview')).to_be_visible()
+        record('growth manager defaults to the task-oriented home workspace',
+               manager.page.locator('.nav button[data-page="home"]').get_attribute('aria-current')=='page')
 
         consumer=Surface(browser,f['sourceUrl'],width=390)
         record('marketing consent is unchecked by default', not consumer.page.locator('#optin').is_checked())
@@ -258,6 +352,8 @@ try:
         expect(staff.page.locator('#page-cashier')).to_be_visible()
         record('cashier only sees the operational module',
                staff.page.locator('.nav button[data-page]:visible').count()==1)
+        record('cashier cannot see the Agent run inspector entry',
+               staff.page.locator('[data-ab-action=open-runs]').count()==0)
         staff.page.locator('#cashier-reserve-form [name=coupon_token]').fill(coupon_token)
         staff.page.locator('#cashier-reserve-form [name=pos_order_ref]').fill('QA-POS-BROWSER-001')
         staff.page.locator('#cashier-reserve-form button').click()
@@ -283,7 +379,7 @@ try:
         record('real source -> member -> coupon -> cashier -> POS CSV -> redeemed chain')
         staff.screenshot('staff-desktop')
         staff.page.set_viewport_size({'width':390,'height':950});staff.fits('staff/390');staff.screenshot('staff-mobile')
-        admin.go('overview');admin.screenshot('home-with-pos-evidence')
+        admin.go('home');admin.screenshot('home-with-pos-evidence')
 
         if args.dom_harness:
             admin.fail_reads.add('/api/content')
@@ -292,7 +388,7 @@ try:
             admin.go('content');expect(admin.page.locator('#page-content [data-load-error]')).to_be_visible()
             record('fault injection: failed read is not shown as an empty successful queue')
             admin.fail_reads.clear()
-        for name,surface in [('admin',admin),('review',reviewer),('staff',staff),('consumer',consumer)]:
+        for name,surface in [('admin',admin),('manager',manager),('review',reviewer),('staff',staff),('consumer',consumer)]:
             record(name+' final JavaScript error check',not surface.errors,surface.errors)
         browser.close()
 except Exception as exc:
