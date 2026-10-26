@@ -1,0 +1,16 @@
+{
+  "release_id": "20261014-114619",
+  "sha256": "acb84e5b5decc6c87a5dd7e31e64b48341d2c69a42df7d529eba678eb4dca700",
+  "bytes": 2156746,
+  "remote_archive": "/opt/adda-demo/uploads/20261014-114619.tar.gz",
+  "remote_release": "/opt/adda-demo/releases/20261014-114619",
+  "file_count": 290,
+  "excluded": [
+    "credentials",
+    ".env",
+    "data",
+    "node_modules",
+    ".git",
+    "historical artifacts"
+  ]
+}

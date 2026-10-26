@@ -1,0 +1,7 @@
+{
+  "command": "set -eu\ncd /opt/adda-demo/current\nsnapshot=/opt/adda-demo/backups/validated-20261014.json\nrestored=/opt/adda-demo/backups/restored-check-20261014.json\ntest ! -e \"$snapshot\"\ntest ! -e \"$restored\"\nAPP_MODE=demo /opt/adda-demo/node/bin/node dist/scripts/backup.js /var/lib/adda-demo/demo-db.json \"$snapshot\"\n/opt/adda-demo/node/bin/node dist/scripts/restore.js \"$snapshot\" \"$restored\"\npython3 - <<'VERIFY'\nimport json,pathlib\np=pathlib.Path('/opt/adda-demo/backups')\na=json.loads((p/'validated-20261014.json').read_text());b=json.loads((p/'restored-check-20261014.json').read_text())\nassert a==b and a['schemaVersion']==1\nassert all(t['mode']=='demo' for t in a['tenants'])\nassert any(c['name']=='服务器部署验证（合成演示）2026-10-14' for c in b['campaigns'])\nprint(json.dumps({'backup_restored_to_separate_path':True,'exact_data_match':True,'demo_only':True,'running_data_untouched':True}))\nVERIFY\n",
+  "exit_code": 0,
+  "recorded_at": "2026-10-14T11:51:31.636639+00:00",
+  "log": "backup-restore.log",
+  "scope": "file-dev demo snapshot restored to separate new path; no production database recovery"
+}

@@ -1,0 +1,59 @@
+{
+  "command": "Python Playwright Chromium, public IP origin, HTTP transport through en0 bound TCP relay",
+  "exit_code": 0,
+  "recorded_at": "2026-10-14T11:54:49.441887+00:00",
+  "remote": "http://107.151.246.46:8088",
+  "browser_origin": "http://107.151.246.46:8088",
+  "transport": "local TCP relay -> IP_BOUND_IF=en0 -> server; all HTML/API/images are real server responses",
+  "checks": [
+    {
+      "name": "owner public-origin native browser login and visible role workspace",
+      "passed": true,
+      "role": "owner",
+      "page": "/admin",
+      "visible_headings": [
+        "今日工作台"
+      ],
+      "javascript_errors": []
+    },
+    {
+      "name": "390px real-server mobile without horizontal overflow",
+      "passed": true,
+      "width": {
+        "viewport": 390,
+        "document": 390
+      }
+    },
+    {
+      "name": "reviewer public-origin native browser login and visible role workspace",
+      "passed": true,
+      "role": "reviewer",
+      "page": "/review",
+      "visible_headings": [
+        "待审批"
+      ],
+      "javascript_errors": []
+    },
+    {
+      "name": "cashier public-origin native browser login and visible role workspace",
+      "passed": true,
+      "role": "cashier",
+      "page": "/staff",
+      "visible_headings": [
+        "收银与现场核验"
+      ],
+      "javascript_errors": []
+    }
+  ],
+  "earlier_attempts": [
+    {
+      "exit_code": 1,
+      "error": "ERR_EMPTY_RESPONSE using loopback Host; fixed by retaining public IP browser origin"
+    },
+    {
+      "exit_code": 1,
+      "error": "test locator #page-home was absent in existing AB home; actual DOM showed 今日工作台, rechecked its visible heading and authenticated role"
+    }
+  ],
+  "production_ready": false
+}

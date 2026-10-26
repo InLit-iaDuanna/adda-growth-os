@@ -1,0 +1,13 @@
+{
+  "command": "Python zipfile.testzip + PACKAGE-CONTENTS.json per-file SHA-256 + excluded-path assertions",
+  "exit_code": 0,
+  "archive": "/Users/isduanna/Documents/agent_adda/exports/adda-growth-os-source-2026-10-18.zip",
+  "bytes": 10960785,
+  "source_files": 514,
+  "zip_entries": 516,
+  "sha256": "454bb7838413619bcd3b3271d786bc3698bddf29c830d9d7540c2b21f0d4b4ae",
+  "all_files_match_manifest": true,
+  "credential_pattern_findings": 0,
+  "recorded_at": "2026-10-17T20:36:41.647899+00:00",
+  "temporary_extracted_directory_removed": true
+}

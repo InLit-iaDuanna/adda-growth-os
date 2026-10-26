@@ -1,0 +1,87 @@
+{
+  "checks": [
+    {
+      "command": "npm ci --ignore-scripts --no-audit --no-fund",
+      "exit_code": 0,
+      "log": "npm-ci.log"
+    },
+    {
+      "command": "npm run lint",
+      "exit_code": 0,
+      "started_at": "2026-10-14T11:41:30.024504+00:00",
+      "finished_at": "2026-10-14T11:41:32.062967+00:00",
+      "log": "npm-run-lint.log"
+    },
+    {
+      "command": "npm run typecheck",
+      "exit_code": 0,
+      "started_at": "2026-10-14T11:41:32.063457+00:00",
+      "finished_at": "2026-10-14T11:41:33.738090+00:00",
+      "log": "npm-run-typecheck.log"
+    },
+    {
+      "command": "npm run build",
+      "exit_code": 0,
+      "started_at": "2026-10-14T11:41:33.738495+00:00",
+      "finished_at": "2026-10-14T11:43:38.846002+00:00",
+      "log": "npm-run-build.log"
+    },
+    {
+      "command": "npm run test:unit",
+      "exit_code": 0,
+      "started_at": "2026-10-14T11:43:38.846965+00:00",
+      "finished_at": "2026-10-14T11:43:39.722403+00:00",
+      "log": "npm-run-test-unit.log"
+    },
+    {
+      "command": "npm run test:integration",
+      "exit_code": 0,
+      "started_at": "2026-10-14T11:43:39.722782+00:00",
+      "finished_at": "2026-10-14T11:43:40.796342+00:00",
+      "log": "npm-run-test-integration.log"
+    },
+    {
+      "command": "npm run test:e2e",
+      "exit_code": 0,
+      "started_at": "2026-10-14T11:43:40.796757+00:00",
+      "finished_at": "2026-10-14T11:43:41.581527+00:00",
+      "log": "npm-run-test-e2e.log"
+    },
+    {
+      "command": "npm run test:ai",
+      "exit_code": 0,
+      "started_at": "2026-10-14T11:43:41.581953+00:00",
+      "finished_at": "2026-10-14T11:43:41.725777+00:00",
+      "log": "npm-run-test-ai.log"
+    },
+    {
+      "command": "npm test",
+      "exit_code": 0,
+      "started_at": "2026-10-14T11:43:41.726170+00:00",
+      "finished_at": "2026-10-14T11:44:03.026914+00:00",
+      "log": "npm-test.log"
+    },
+    {
+      "command": "npm run security:scan",
+      "exit_code": 0,
+      "started_at": "2026-10-14T11:44:03.027379+00:00",
+      "finished_at": "2026-10-14T11:44:03.193240+00:00",
+      "log": "npm-run-security-scan.log"
+    },
+    {
+      "command": "npm run test:browser -- --output artifacts/G10/server-deploy-2026-10-14/browser-checks-native.json",
+      "exit_code": 0,
+      "log": "browser-native.log",
+      "result": "native_browser_e2e 118 passed, 0 failed"
+    }
+  ],
+  "scope": "current working tree, clean npm ci, isolated offline application tests; no PostgreSQL/live channels/customer UAT",
+  "production_ready": false,
+  "full_application_tests": {
+    "total": 156,
+    "passed": 156,
+    "failed": 0,
+    "skipped": 0
+  },
+  "recorded_at": "2026-10-14T11:47:28.070699+00:00"
+}

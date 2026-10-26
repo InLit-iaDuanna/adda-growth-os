@@ -1,0 +1,9 @@
+{
+  "command": "en0 direct SSH upload of final handoff records, SHA-256 verification, immutable release verification, service and ready checks",
+  "exit_code": 0,
+  "sha256": "925ca85605f122f26ca7fff51ea2d84b71643a9ad8e44dded9067ac2f0847e2d",
+  "remote_handoff": "/opt/adda-demo/handoff/20261014",
+  "recorded_at": "2026-10-14T11:59:31.469452+00:00",
+  "files": 39,
+  "raw_logs_excluded": true
+}

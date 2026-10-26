@@ -1,0 +1,6 @@
+{
+  "command": "SSH via en0: sha256sum + manifest verification + bash deploy/install-demo.sh /opt/adda-demo/releases/20261014-114619",
+  "exit_code": 0,
+  "log": "install.log",
+  "remote_release": "/opt/adda-demo/releases/20261014-114619"
+}

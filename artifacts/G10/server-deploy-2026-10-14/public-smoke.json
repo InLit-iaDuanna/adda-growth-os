@@ -1,0 +1,121 @@
+{
+  "recorded_at": "2026-10-14T11:49:25.822946+00:00",
+  "command": "Python HTTPConnection with IP_BOUND_IF=en0: health, auth, role denial, CSRF denial, scoped campaign creation",
+  "exit_code": 0,
+  "destination": "http://107.151.246.46:8088",
+  "interface": "en0",
+  "proxy_used": false,
+  "checks": [
+    {
+      "name": "en0 public health explicitly reports isolated offline demo",
+      "passed": true,
+      "detail": {
+        "ok": true,
+        "service": "adda-web",
+        "mode": "demo",
+        "demo": true,
+        "database_adapter": "file-dev",
+        "schema_version": 1,
+        "has_business_data": false,
+        "worker_heartbeat_at": "2026-10-14T11:49:20.796Z",
+        "connectors": {
+          "whatsapp": {
+            "mode": "unconfigured",
+            "enabled": false,
+            "reason": "credentials_and_approved_template_required"
+          },
+          "ai": {
+            "mode": "deterministic_offline",
+            "enabled": false,
+            "provider": "deterministic-fake",
+            "transport": null,
+            "endpoint": null,
+            "model": null,
+            "external_call": false
+          },
+          "pos": {
+            "mode": "manual",
+            "enabled": true,
+            "reason": "CSV import adapter is available; live connector not configured"
+          },
+          "testOutbox": {
+            "mode": "disabled",
+            "enabled": false
+          }
+        },
+        "missing_configuration": []
+      }
+    },
+    {
+      "name": "unauthenticated campaign access denied",
+      "passed": true,
+      "detail": {
+        "http_status": 401
+      }
+    },
+    {
+      "name": "known local demo password rejected on public server",
+      "passed": true,
+      "detail": {
+        "http_status": 401
+      }
+    },
+    {
+      "name": "owner random-password login",
+      "passed": true,
+      "detail": {
+        "http_status": 200,
+        "role": "OWNER"
+      }
+    },
+    {
+      "name": "reviewer random-password login",
+      "passed": true,
+      "detail": {
+        "http_status": 200,
+        "role": "LOCAL_REVIEWER"
+      }
+    },
+    {
+      "name": "cashier random-password login",
+      "passed": true,
+      "detail": {
+        "http_status": 200,
+        "role": "CASHIER"
+      }
+    },
+    {
+      "name": "cashier cannot export members",
+      "passed": true,
+      "detail": {
+        "http_status": 403,
+        "error_code": "member_export_forbidden"
+      }
+    },
+    {
+      "name": "unauthorized store remains hidden",
+      "passed": true,
+      "detail": {
+        "http_status": 404
+      }
+    },
+    {
+      "name": "missing CSRF cannot create campaign",
+      "passed": true,
+      "detail": {
+        "http_status": 403,
+        "error_code": "csrf_failed"
+      }
+    },
+    {
+      "name": "synthetic deployment campaign persisted as needs_input",
+      "passed": true,
+      "detail": {
+        "http_status": 201,
+        "campaign_id": "8c9c25d6-304f-4541-a108-f2c3bf7176d4",
+        "status": "needs_input"
+      }
+    }
+  ],
+  "production_ready": false
+}

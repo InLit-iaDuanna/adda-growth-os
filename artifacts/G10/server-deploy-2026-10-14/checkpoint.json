@@ -1,0 +1,67 @@
+{
+  "status": "validated_demo_deployment",
+  "recorded_at": "2026-10-14T11:58:40.376061+00:00",
+  "url": "http://107.151.246.46:8088/admin",
+  "touched_modules": [
+    "deploy",
+    "scripts/ssh-direct-macos.py",
+    "README.md",
+    "docs",
+    "TASKS.json",
+    ".agent/plans/SERVER_DEPLOY_2026_10_14.md",
+    "artifacts/G10/server-deploy-2026-10-14"
+  ],
+  "checks": [
+    {
+      "evidence": "local-validation.json",
+      "sha256": "0c2c7544d143b45eb4dda03b07fc2c3dc4e3ffa31843f3b30897a653c988e88c",
+      "exit_code": 0
+    },
+    {
+      "evidence": "install-result.json",
+      "sha256": "e96af03a0f476bc87b83045f6ecc598afb8f35e9e455b1dd87a45fa416cd0b1a",
+      "exit_code": 0
+    },
+    {
+      "evidence": "server-test-compiled.json",
+      "sha256": "e03eb71bdb9ad36b438c621eadcb7227bd3cde3703bd117ba771549ae1384b84",
+      "exit_code": 0
+    },
+    {
+      "evidence": "public-smoke.json",
+      "sha256": "f38a239f3bf5960c9a97e1987e9687566cd6872c4a6a07296d668e23bddcb7a5",
+      "exit_code": 0
+    },
+    {
+      "evidence": "services-restart.json",
+      "sha256": "c8576857f28d19f93a5a7212fbbdca3bf3256c42b5bc3d8b93570e2f74cec45c",
+      "exit_code": 0
+    },
+    {
+      "evidence": "restart-persistence.json",
+      "sha256": "90eb329e8881eae8e7ac4528113521d256594eb5bfd5993a79e49b2becbe6cd8",
+      "exit_code": 0
+    },
+    {
+      "evidence": "backup-restore.json",
+      "sha256": "45a65766521d5e7fde42b58c1c21856b8d196e7ba4b9957a2dd861ca93525156",
+      "exit_code": 0
+    },
+    {
+      "evidence": "server-browser.json",
+      "sha256": "c68842ea9674125c0de92d9ea023b3cbaf01680931f53df514ed43358950da7a",
+      "exit_code": 0
+    }
+  ],
+  "delivery_level": "DEMO_READY",
+  "production_ready": false,
+  "g10_status": "in_progress",
+  "next_goal": "G07 顾客声音闭环当前未验收项",
+  "blockers": [
+    "production PostgreSQL and transactions",
+    "supported production auth and controlled OWNER initialization",
+    "HTTPS for real customer data",
+    "real AI/channel credentials and acceptance",
+    "human Bangla review and customer UAT"
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "command": "SSH via en0: systemctl restart/is-active/is-enabled/show; node --version; nginx -v; docker ps; stat (no secret contents)",
+  "exit_code": 0,
+  "recorded_at": "2026-10-14T11:50:11.358861+00:00",
+  "log": "services-restart.log"
+}

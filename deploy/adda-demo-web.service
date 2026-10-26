@@ -1,0 +1,25 @@
+[Unit]
+Description=ADDA isolated demo web (offline provider, external writes disabled)
+After=network.target
+
+[Service]
+Type=simple
+User=adda-demo
+Group=adda-demo
+WorkingDirectory=/opt/adda-demo/current
+EnvironmentFile=/etc/adda-demo.env
+ExecStart=/opt/adda-demo/node/bin/node dist/apps/web/src/server.js
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=20
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/adda-demo
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target

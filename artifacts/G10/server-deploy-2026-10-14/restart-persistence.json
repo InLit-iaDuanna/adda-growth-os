@@ -1,0 +1,45 @@
+{
+  "command": "direct en0 HTTP GET campaign and health after systemctl restart",
+  "exit_code": 0,
+  "persistent_campaign_id": "8c9c25d6-304f-4541-a108-f2c3bf7176d4",
+  "session_survived_restart": true,
+  "campaign_survived_restart": true,
+  "worker_heartbeat_age_seconds": 3.49634,
+  "health": {
+    "ok": true,
+    "service": "adda-web",
+    "mode": "demo",
+    "demo": true,
+    "database_adapter": "file-dev",
+    "schema_version": 1,
+    "has_business_data": true,
+    "worker_heartbeat_at": "2026-10-14T11:50:41.683Z",
+    "connectors": {
+      "whatsapp": {
+        "mode": "unconfigured",
+        "enabled": false,
+        "reason": "credentials_and_approved_template_required"
+      },
+      "ai": {
+        "mode": "deterministic_offline",
+        "enabled": false,
+        "provider": "deterministic-fake",
+        "transport": null,
+        "endpoint": null,
+        "model": null,
+        "external_call": false
+      },
+      "pos": {
+        "mode": "manual",
+        "enabled": true,
+        "reason": "CSV import adapter is available; live connector not configured"
+      },
+      "testOutbox": {
+        "mode": "disabled",
+        "enabled": false
+      }
+    },
+    "missing_configuration": []
+  },
+  "recorded_at": "2026-10-14T11:50:45.180552+00:00"
+}

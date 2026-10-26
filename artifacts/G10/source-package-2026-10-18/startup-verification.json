@@ -1,0 +1,18 @@
+{
+  "command": "unzip candidate archive; node scripts/demo.mjs (no node_modules); direct loopback health/admin/OWNER login",
+  "exit_code": 0,
+  "started_at": "2026-10-17T20:35:53.074427+00:00",
+  "finished_at": "2026-10-17T20:35:53.557552+00:00",
+  "checks": {
+    "zip_crc": true,
+    "all_file_sha256": true,
+    "no_bundled_node_modules": true,
+    "starts_from_included_dist": true,
+    "demo_mode": true,
+    "offline_ai": true,
+    "test_outbox_disabled": true,
+    "worker_heartbeat": true,
+    "admin_http_200": true,
+    "owner_login_200": true
+  }
+}

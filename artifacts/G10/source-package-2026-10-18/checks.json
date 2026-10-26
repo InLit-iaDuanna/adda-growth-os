@@ -1,0 +1,22 @@
+{
+  "recorded_at": "2026-10-17T20:35:53.561775+00:00",
+  "checks": [
+    {
+      "command": "npm run build",
+      "exit_code": 0
+    },
+    {
+      "command": "npm run security:scan",
+      "exit_code": 0,
+      "result": "112 scanned files, 0 findings"
+    },
+    {
+      "command": "unzip candidate archive; node scripts/demo.mjs (no node_modules); direct loopback health/admin/OWNER login",
+      "exit_code": 0
+    }
+  ],
+  "code_modified": false,
+  "server_modified": false,
+  "production_ready": false,
+  "next_goal": "G07 顾客声音闭环未验收项"
+}

@@ -1,0 +1,11 @@
+{
+  "interface": "en0",
+  "socket_option": "IP_BOUND_IF=25",
+  "global_route": "utun10 (unchanged)",
+  "server_ssh_peer_confirmed_physical_uplink": true,
+  "public_requests_confirmed_same_uplink": true,
+  "proxy_used_for_ssh_upload": false,
+  "fallback_to_tun": false,
+  "server_host_key": "ED25519 SHA256:0qdLLR5rLTC0P428U6DDBqMpdLFNyj+jKIpogA4eBSQ",
+  "notes": "Host key learned on first direct connection (TOFU); client public IP not retained in repository"
+}
