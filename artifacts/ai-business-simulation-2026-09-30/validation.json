@@ -1,0 +1,26 @@
+{
+  "captured_at": "2026-09-30",
+  "synthetic_only": true,
+  "live_business_simulation": {
+    "command": "ADDA_DEMO_URL=http://127.0.0.1:3001 npm run simulate:live-business",
+    "exit_status": 0,
+    "report": "artifacts/ai-business-simulation-2026-09-30/report.json"
+  },
+  "commands": [
+    {"command": "npm run typecheck", "exit_status": 0},
+    {"command": "npm run build", "exit_status": 0},
+    {"command": "npm run test:unit", "exit_status": 0, "passed": 4},
+    {"command": "npm run test:integration", "exit_status": 0, "passed": 6},
+    {"command": "npm run test:e2e", "exit_status": 0, "passed": 3},
+    {"command": "npm run test:ai", "exit_status": 0, "cases": 30, "boundary_cases": 24, "mode": "offline_contract"},
+    {"command": "npm run test:ui", "exit_status": 0, "passed": 2},
+    {"command": "npm test", "exit_status": 0, "passed": 156},
+    {"command": "npm run test:browser -- --dom-harness", "exit_status": 0, "passed": 118, "mode": "in_memory_DOM_with_real_HTTP_bridge"}
+  ],
+  "limits": [
+    "Web ACP used a local plan session with empty MCP servers and no external writes.",
+    "Content export remained manual_ready/published=false.",
+    "The demo metric stayed missing because orders were not imported; no zero was fabricated.",
+    "Production database, customer data, POS/channel credentials, human Bengali acceptance and UAT remain unverified."
+  ]
+}

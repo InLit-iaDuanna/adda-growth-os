@@ -1,0 +1,132 @@
+{
+  "started_at": "2026-09-29T18:16:43.510Z",
+  "base_url": "http://127.0.0.1:3001",
+  "synthetic_only": true,
+  "external_writes": false,
+  "status": "passed",
+  "steps": [
+    {
+      "name": "healthz",
+      "http_status": 200,
+      "elapsed_ms": 30
+    },
+    {
+      "name": "list_campaigns",
+      "http_status": 200,
+      "elapsed_ms": 3
+    },
+    {
+      "name": "live_content_generate",
+      "http_status": 201,
+      "elapsed_ms": 98868
+    },
+    {
+      "name": "live_content_contract",
+      "http_status": 200,
+      "elapsed_ms": 4,
+      "summary": {
+        "revision_id": "11d5707a-cd04-4754-bad4-6a1254b8097c",
+        "locales": [
+          {
+            "locale": "zh-CN",
+            "review_status": "draft"
+          },
+          {
+            "locale": "en",
+            "review_status": "draft"
+          },
+          {
+            "locale": "bn",
+            "review_status": "needs_local_review"
+          }
+        ],
+        "shot_count": 3,
+        "source_count": 1,
+        "package_hash": "b66f59826351953c792a937fc08ea9eb05d1639d48780a810843446aa28db211"
+      }
+    },
+    {
+      "name": "bn_local_review",
+      "http_status": 200,
+      "elapsed_ms": 15
+    },
+    {
+      "name": "content_submit",
+      "http_status": 201,
+      "elapsed_ms": 14
+    },
+    {
+      "name": "content_approve",
+      "http_status": 200,
+      "elapsed_ms": 16
+    },
+    {
+      "name": "manual_export",
+      "http_status": 200,
+      "elapsed_ms": 16
+    },
+    {
+      "name": "live_growth_analysis",
+      "http_status": 200,
+      "elapsed_ms": 14992
+    }
+  ],
+  "blockers": [
+    "local demo only; no customer data, no live channel delivery, no production readiness"
+  ],
+  "provider": {
+    "mode": "codebuddy_cli",
+    "enabled": true,
+    "provider": "codebuddy-web_acp",
+    "transport": "web_acp",
+    "endpoint": "http://127.0.0.1:64178",
+    "model": "deepseek-v4.1-flash",
+    "external_call": true
+  },
+  "owner_role": "OWNER",
+  "content": {
+    "campaign_id": "a5cc4f6e-9ad8-4df8-a266-8aab06d17c88",
+    "brief_id": "3ac62544-b9ed-410a-bbb9-2ad85848cec2",
+    "revision_id": "11d5707a-cd04-4754-bad4-6a1254b8097c",
+    "revision_status": "needs_local_review",
+    "needs_input": [],
+    "provider": {
+      "mode": "live",
+      "name": "codebuddy-cli",
+      "role": "content_writer",
+      "model": "deepseek-v4.1-flash",
+      "live": true,
+      "conversation_id": "content-afe81549-5ac3-4084-bbbe-280734c104e1",
+      "elapsed_ms": 98836
+    },
+    "approval_id": "db4b6462-ea18-4637-b340-bef651b07280",
+    "publication_intent_id": "ca638c54-5c25-42e2-a73a-ef173f15898e",
+    "publication_status": "manual_ready",
+    "published": false
+  },
+  "analysis": {
+    "status": "needs_input",
+    "model": {
+      "mode": "codebuddy_cli",
+      "role": "agent_planner",
+      "external_call": true,
+      "conversation_id": "agent-c4e6fbb3-26a3-4bab-8038-aad8dcf2b32a",
+      "model": "deepseek-v4.1-flash",
+      "elapsed_ms": 14988
+    },
+    "metric_evidence": [
+      {
+        "metricKey": "qualified_order_count",
+        "value": null,
+        "quality": "missing",
+        "missingReason": "orders_not_imported",
+        "sourceRefs": []
+      }
+    ],
+    "needs_input": [
+      "sto_demo_01 的订单数据尚未导入（missingReason=orders_not_imported，sourceCoverage.status=not_imported），需人工提供该门店订单来源并完成导入，qualified_order_count 才能在 metric-engine-v3-order-identity 下计算"
+    ],
+    "proposed_action_count": 0
+  },
+  "completed_at": "2026-09-29T18:18:37.603Z"
+}

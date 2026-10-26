@@ -1,7 +1,9 @@
 import path from 'node:path';
 
-export type AppMode = 'production' | 'demo' | 'test';
+export type AppMode = 'production' | 'demo' | 'test' | 'local';
 export type AiProviderMode = 'deterministic_offline' | 'codebuddy_cli';
+export type CodeBuddyEffort = 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+export type CodeBuddyTransport = 'cli' | 'web_acp';
 
 export interface AppConfig {
   mode: AppMode;
@@ -23,12 +25,20 @@ export interface AppConfig {
   aiProvider: AiProviderMode;
   codebuddyBin: string;
   codebuddyModel: string;
+  codebuddyEffort?: CodeBuddyEffort;
+  /** Server-side transport for the opt-in CodeBuddy provider. */
+  codebuddyTransport?: CodeBuddyTransport;
+  /** Local CodeBuddy Web URL. Credentials never leave the server. */
+  codebuddyWebUrl?: string;
+  /** Working directory sent to isolated CodeBuddy Web sessions. */
+  codebuddyWebCwd?: string;
+  codebuddyWebToken?: string;
   codebuddyTimeoutMs: number;
   codebuddyMaxOutputBytes: number;
 }
 
 function asMode(value: string | undefined): AppMode {
-  if (value === 'demo' || value === 'test' || value === 'production') return value;
+  if (value === 'demo' || value === 'test' || value === 'production' || value === 'local') return value;
   return 'production';
 }
 
@@ -39,6 +49,14 @@ function asPositiveInt(value: string | undefined, fallback: number): number {
 
 function asAiProvider(value: string | undefined): AiProviderMode {
   return value === 'codebuddy_cli' ? 'codebuddy_cli' : 'deterministic_offline';
+}
+
+function asCodeBuddyEffort(value: string | undefined): CodeBuddyEffort {
+  return ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'].includes(value || '') ? value as CodeBuddyEffort : 'low';
+}
+
+function asCodeBuddyTransport(value: string | undefined): CodeBuddyTransport {
+  return value === 'web_acp' ? 'web_acp' : 'cli';
 }
 
 /**
@@ -69,6 +87,11 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     aiProvider: asAiProvider(env.AI_PROVIDER),
     codebuddyBin: env.CODEBUDDY_BIN || 'codebuddy',
     codebuddyModel: env.CODEBUDDY_MODEL || 'deepseek-v4.1-flash',
+    codebuddyEffort: asCodeBuddyEffort(env.CODEBUDDY_EFFORT),
+    codebuddyTransport: asCodeBuddyTransport(env.CODEBUDDY_TRANSPORT),
+    codebuddyWebUrl: env.CODEBUDDY_WEB_URL || 'http://127.0.0.1:64178',
+    codebuddyWebCwd: env.CODEBUDDY_WEB_CWD || process.cwd(),
+    codebuddyWebToken: env.CODEBUDDY_WEB_TOKEN || '',
     codebuddyTimeoutMs: asPositiveInt(env.CODEBUDDY_TIMEOUT_MS, 120_000),
     codebuddyMaxOutputBytes: asPositiveInt(env.CODEBUDDY_MAX_OUTPUT_BYTES, 2_000_000)
   };
@@ -76,6 +99,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
 
 export function validateConfig(config: AppConfig): string[] {
   const errors: string[] = [];
+  if (config.mode === 'local' && (!['127.0.0.1', '::1', 'localhost'].includes(config.host) || config.sessionSecret.length < 32 || config.allowTestOutbox || config.externalWritesEnabled)) errors.push('local_mode_requires_loopback_secret_and_no_external_writes');
   if (config.mode === 'production' && config.sessionSecret.length < 32) {
     errors.push('SESSION_SECRET must be at least 32 characters in production');
   }
@@ -85,6 +109,12 @@ export function validateConfig(config: AppConfig): string[] {
   if (config.databaseAdapter === 'postgres') errors.push('postgres_adapter_not_implemented_use_file_dev_explicitly');
   if (!config.codebuddyBin.trim()) errors.push('codebuddy_binary_required');
   if (!config.codebuddyModel.trim()) errors.push('codebuddy_model_required');
+  if (config.codebuddyEffort && !['minimal', 'low', 'medium', 'high', 'xhigh', 'max'].includes(config.codebuddyEffort)) errors.push('codebuddy_effort_invalid');
+  if (config.codebuddyTransport && !['cli', 'web_acp'].includes(config.codebuddyTransport)) errors.push('codebuddy_transport_invalid');
+  if (config.codebuddyTransport === 'web_acp') {
+    try { new URL(config.codebuddyWebUrl || ''); } catch { errors.push('codebuddy_web_url_invalid'); }
+    if (!(config.codebuddyWebCwd || '').trim()) errors.push('codebuddy_web_cwd_required');
+  }
   if (config.codebuddyTimeoutMs < 1_000 || config.codebuddyTimeoutMs > 600_000) errors.push('codebuddy_timeout_out_of_range');
   if (config.codebuddyMaxOutputBytes < 16_384 || config.codebuddyMaxOutputBytes > 10_000_000) errors.push('codebuddy_output_limit_out_of_range');
   if (config.mode === 'production' && config.externalWritesEnabled && (!config.whatsappAppSecret || !config.whatsappAccessToken || !config.whatsappPhoneNumberId)) errors.push('live_external_writes_require_whatsapp_credentials');
@@ -94,7 +124,7 @@ export function validateConfig(config: AppConfig): string[] {
 export function connectorSnapshot(config: AppConfig): Record<string, unknown> {
   return {
     whatsapp: { mode: 'unconfigured', enabled: false, reason: 'credentials_and_approved_template_required' },
-    ai: { mode: config.aiProvider, enabled: config.aiProvider === 'codebuddy_cli', provider: config.aiProvider === 'codebuddy_cli' ? 'codebuddy-cli' : 'deterministic-fake', model: config.aiProvider === 'codebuddy_cli' ? config.codebuddyModel : null, external_call: config.aiProvider === 'codebuddy_cli' },
+    ai: { mode: config.aiProvider, enabled: config.aiProvider === 'codebuddy_cli', provider: config.aiProvider === 'codebuddy_cli' ? `codebuddy-${config.codebuddyTransport || 'cli'}` : 'deterministic-fake', transport: config.aiProvider === 'codebuddy_cli' ? (config.codebuddyTransport || 'cli') : null, endpoint: config.aiProvider === 'codebuddy_cli' && (config.codebuddyTransport || 'cli') === 'web_acp' ? config.codebuddyWebUrl : null, model: config.aiProvider === 'codebuddy_cli' ? config.codebuddyModel : null, external_call: config.aiProvider === 'codebuddy_cli' },
     pos: { mode: 'manual', enabled: true, reason: 'CSV import adapter is available; live connector not configured' },
     testOutbox: { mode: config.allowTestOutbox ? 'demo' : 'disabled', enabled: config.allowTestOutbox }
   };

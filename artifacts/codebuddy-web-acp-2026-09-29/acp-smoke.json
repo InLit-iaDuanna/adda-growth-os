@@ -1,0 +1,15 @@
+{
+  "captured_at": "2026-09-29",
+  "provider": "codebuddy-web_acp",
+  "model": "deepseek-v4.1-flash",
+  "effort": "max",
+  "role": "data_generator",
+  "session_mode": "plan",
+  "mcp_servers": [],
+  "synthetic": true,
+  "elapsed_ms": 78419,
+  "result": {"rows": [], "notes_count": 3},
+  "checks": {"transport_ok": true, "parse_ok": true, "schema_ok": true},
+  "connection_released": true,
+  "external_writes": false
+}

@@ -1,0 +1,17 @@
+{
+  "captured_at": "2026-09-29",
+  "endpoint": "http://127.0.0.1:3000/api/healthz",
+  "status": 200,
+  "mode": "demo",
+  "database_adapter": "file-dev",
+  "ai": {
+    "mode": "codebuddy_cli",
+    "provider": "codebuddy-web_acp",
+    "transport": "web_acp",
+    "endpoint": "http://127.0.0.1:64178",
+    "model": "deepseek-v4.1-flash",
+    "external_call": true
+  },
+  "external_writes": false,
+  "whatsapp": "unconfigured"
+}
