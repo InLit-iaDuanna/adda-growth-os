@@ -1,7 +1,6 @@
 export const controlPage = `<section class="page" id="page-control" hidden>
 <p class="eyebrow">08 · Review and operate</p>
 <h1>日报与连接器</h1>
-<p class="muted lead">日报标出数据质量；人工导出与真实外部发送分别显示。</p>
 <div class="grid">
 <div class="card">
 <h2>日报</h2><button id="generate-report" class="btn">生成今天的日报</button>

@@ -1,7 +1,6 @@
 export const importsPage = `<section class="page" id="page-imports" hidden>
 <p class="eyebrow">04 · Evidence first</p>
 <h1>POS 与指标</h1>
-<p class="muted lead">CSV 先预览错误与来源范围，再人工确认提交。</p>
 <div class="grid">
 <div class="card">
 <h2>导入 CSV</h2>

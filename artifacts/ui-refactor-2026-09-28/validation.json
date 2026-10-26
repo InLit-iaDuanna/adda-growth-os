@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0",
+  "date": "2026-09-29",
+  "scope": "后台六工作区信息架构与角色化入口",
+  "synthetic_data_only": true,
+  "external_writes": false,
+  "checks": [
+    {"command": "npm run typecheck", "exit_code": 0, "result": "passed"},
+    {"command": "npm run build", "exit_code": 0, "result": "passed"},
+    {"command": "npm run test:unit", "exit_code": 0, "passed": 4, "failed": 0, "skipped": 0},
+    {"command": "npm run test:integration", "exit_code": 0, "passed": 6, "failed": 0, "skipped": 0},
+    {"command": "npm run test:e2e", "exit_code": 0, "passed": 3, "failed": 0, "skipped": 0},
+    {"command": "npm run test:ai", "exit_code": 0, "cases": 30, "boundary_cases": 24, "live_model": false},
+    {"command": "npm run test:ui", "exit_code": 0, "passed": 2, "failed": 0, "skipped": 0},
+    {"command": "npm test", "exit_code": 0, "passed": 153, "failed": 0, "skipped": 0},
+    {"command": "npm run test:browser:setup", "exit_code": 0, "playwright": "1.60.0", "requests": "2.32.5", "chromium": "148"},
+    {"command": "npm run test:browser -- --dom-harness --output artifacts/ui-refactor-2026-09-28/browser-checks-dom.json", "exit_code": 0, "passed": 118, "failed": 0, "mode": "in_memory_DOM_with_real_HTTP_bridge", "evidence": "browser-checks-dom.json"},
+    {"command": "npm run test:browser -- --output artifacts/ui-refactor-2026-09-28/browser-checks-native.json", "exit_code": 0, "passed": 118, "failed": 0, "mode": "native_browser_e2e", "native_navigation_verified": true, "native_storage_verified": true, "evidence": "browser-checks-native.json"},
+    {"command": "Google Chrome --headless=new --dump-dom http://127.0.0.1:3217/admin | rg -o workspace/task markers", "exit_code": 0, "result": "SSR/headless smoke", "found": ["data-page=home", "data-page=growth", "data-page=customers", "data-page=data", "data-page=store", "data-page=brand", "review-entry", "page-growth", "page-customers", "page-data", "page-store", "page-review", "page-orchestration", "ADDA / TODAY", "READ-ONLY ANALYSIS", "data-task=campaign", "data-task=content", "data-task=feedback", "data-task=outreach", "data-task=import"], "native_interaction": false},
+    {"command": "curl -sS http://127.0.0.1:3217/admin | rg workspace/task markers", "exit_code": 0, "result": "latest SSR HTML smoke", "found": ["data-page=home", "data-page=growth", "data-page=customers", "data-page=data", "data-page=store", "data-page=brand", "review-entry", "page-growth", "page-customers", "page-data", "page-store", "page-review", "page-orchestration", "ADDA / TODAY", "READ-ONLY ANALYSIS", "data-task=campaign", "data-task=content", "data-task=feedback", "data-task=outreach", "data-task=import"], "native_interaction": false}
+  ],
+  "implemented": [
+    "home/growth/customers/data/store/brand/review routes",
+    "legacy hash compatibility",
+    "role-specific default page selection",
+    "header review task entry",
+    "task queues with status, next step, owner/due and operation",
+    "focus-managed task dialogs for campaign/content/feedback/outreach/import",
+    "report:read-gated Agent run inspector",
+    "access-denied fallback for unauthorized surfaces",
+    "Playwright Python dependency and managed Chromium setup"
+  ],
+  "limitations": [
+    "Production PostgreSQL, live provider/channel writes and customer UAT remain blocked by existing project constraints",
+    "This is not a production-ready release claim"
+  ]
+}

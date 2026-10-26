@@ -1,7 +1,6 @@
 export const campaignsPage = `<section class="page" id="page-campaigns" hidden>
 <p class="eyebrow">02 · Plan and invite</p>
 <h1>活动与优惠</h1>
-<p class="muted lead">活动先保存草稿并关联已核实的产品与素材；来源链接只携带随机令牌。</p>
 <div class="grid">
 <div class="card">
 <h2>新建活动</h2>

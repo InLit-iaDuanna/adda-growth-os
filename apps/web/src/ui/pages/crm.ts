@@ -1,7 +1,6 @@
 export const crmPage = `<section class="page" id="page-crm" hidden>
 <p class="eyebrow">05 · Consent and guardrails</p>
 <h1>会员触达</h1>
-<p class="muted lead">按规则预览受众、冻结名单，再审批模板和预算。无连接器时发送会被阻断。</p>
 <div class="grid">
 <div class="card">
 <h2>预览分群</h2>

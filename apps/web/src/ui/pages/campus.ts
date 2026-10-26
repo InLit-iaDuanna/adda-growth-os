@@ -1,7 +1,6 @@
 export const campusPage = `<section class="page" id="page-campus" hidden>
 <p class="eyebrow">06 · On campus</p>
 <h1>校园活动</h1>
-<p class="muted lead">确认日期和容量，开放报名后才可登记签到。</p>
 <div class="grid">
 <div class="card">
 <h2>活动模板</h2>

@@ -14,13 +14,12 @@ export function installABWorkspace(bridge: ABBridge): { update: () => void } {
   const money = (n: unknown): string => typeof n === 'number' && Number.isFinite(n) ? (n / 100).toLocaleString(en() ? 'en' : 'zh-CN', { maximumFractionDigits: 2 }) + ' ' + (bridge.snapshot().me?.stores?.find((s:any)=>s.id===bridge.snapshot().scope)?.currency || 'BDT') : '—';
   const statusName = (s: string): string => (({ queued: t('排队中', 'Queued'), running: t('运行中', 'Running'), completed: t('分析完成', 'Analysis finished'), failed: t('失败', 'Failed'), cancelled: t('已取消', 'Cancelled'), needs_input: t('资料待补', 'Needs input') }) as Record<string, string>)[s] || s;
   const names: Record<string, string> = { brand_guardian: 'Brand Guardian', growth_analyst: 'Growth Analyst', crm_planner: 'CRM Planner', content_producer: 'Content Producer', campus_coordinator: 'Campus Coordinator', event_planner: 'Event Planner', customer_voice: 'Customer Voice' };
-  const stat = (label: string, value: unknown, foot: string): string => '<article class="ab-stat"><span>' + x(label) + '</span><strong>' + x(value) + '</strong><small>' + x(foot) + '</small></article>';
+  const stat = (label: string, value: unknown, foot: string): string => '<article class="ab-stat"><span>' + x(label) + '</span><strong>' + x(value) + '</strong>' + (foot ? '<small>' + x(foot) + '</small>' : '') + '</article>';
   document.body.dataset.workspace = 'ab';
   const home = document.createElement('div'); home.id = 'ab-home'; $('page-overview').prepend(home);
-  const nav = document.createElement('button'); nav.type = 'button'; nav.dataset.page = 'orchestration'; nav.className = 'ab-nav';
-  nav.innerHTML = '<span class="nav-index" aria-hidden="true">10</span><span class="nav-label">Agent 编排</span><span aria-hidden="true">↗</span>';
-  document.querySelector('.nav')!.querySelector('[data-page=overview]')!.after(nav);
-  document.querySelectorAll('.nav button[data-page]').forEach((button,index)=>{ const label=button.querySelector('.nav-index');if(label)label.textContent=String(index+1).padStart(2,'0'); });
+  // The run inspector is deliberately secondary. It is opened from the
+  // analysis suggestion card instead of competing with day-to-day workspaces.
+  const nav = document.createElement('button'); nav.type = 'button'; nav.dataset.page = 'orchestration'; nav.className = 'ab-nav'; nav.hidden = true;
   const panel = document.createElement('section'); panel.id = 'page-orchestration'; panel.className = 'page ab-orchestration'; panel.hidden = true;
   document.querySelector('#workspace main')!.append(panel);
   let runs: any[] = []; let selected = ''; let nodeIndex = 0; let busy = false; let loaded = false; let loadError = ''; let message = ''; let owner = ''; let generation = 0;
@@ -30,23 +29,36 @@ export function installABWorkspace(bridge: ABBridge): { update: () => void } {
   function renderHome(): void {
     const { db, errors, health, me, scope } = bridge.snapshot();
     const store = (me?.stores || []).find((s:any)=>s.id===scope);
+    const canReadRuns = bridge.can('report:read');
     const fail = (key: string): boolean => Boolean(errors[key]) || !bridge.can(key === 'content' ? 'campaign:read' : 'report:read');
     const content = db.content?.items || [];
     const pending = content.filter((c: any) => ['draft', 'pending_approval', 'needs_local_review'].includes(c.status));
     const cases = (db.cases?.items || []).filter((c: any) => !['resolved', 'closed'].includes(c.status));
     const tasks = db.daily?.tasks || [];
     const m = db.metrics?.summary;
-    const metricsReason = fail('metrics') ? t('未能读取，不能视作零', 'Unavailable, not zero') : t('来自指标接口；缺失保留空值', 'From metrics API; missing stays null');
-    home.innerHTML = '<div class="ab-home-top"><div><p class="ab-kicker">ADDA / GROWTH WORKSPACE</p><h1>' + t('增长驾驶舱', 'Growth workspace') + '</h1><p>' + t('先看证据，再决定下一步。当前展示所选门店的数据。', 'Evidence first, then the next action. Data covers your authorized scope.') + '</p></div><div>' + btn('open-runs', t('进入 Agent 编排 ↗', 'Open orchestration ↗')) + '</div></div>' +
-      '<div class="ab-context"><span>● ' + x(health?.mode || 'unknown') + '</span><span>' + t('指标不等于因果 · 分析不等于发布', 'Metrics are not causality · Analysis is not publication') + '</span><span>' + x(store ? store.name + ' · ' + store.timezone + ' · ' + store.currency : t('授权门店汇总', 'Authorized stores')) + '</span></div>' +
+    const metricsReason = fail('metrics') ? t('未读取，不代表零', 'Unavailable; not zero') : '';
+    const analysisItems = runs.slice(0, 3).map((run:any) => {
+      const node = [...(run.nodes || [])].reverse().find((item:any) => item.result || item.error);
+      const missing = (Array.isArray(node?.result?.needsInput) ? node.result.needsInput : []).join(' · ') || t('无新增缺失输入', 'No new missing input');
+      const next = run.status === 'completed' ? t('查看结论与来源', 'Review conclusion and sources') : node?.error ? t('检查失败节点', 'Inspect failed node') : t('等待后台检查点', 'Waiting for checkpoint');
+      return '<div class="ab-analysis-item"><div><strong>' + x(run.prompt) + '</strong><small>' + x(statusName(run.status)) + ' · ' + x(next) + '</small></div><p>' + t('结论：', 'Conclusion: ') + x(run.conclusion || t('尚未生成', 'Not generated')) + '<br>' + t('缺失输入：', 'Missing input: ') + x(missing) + '</p></div>';
+    }).join('');
+    const analysisCard = canReadRuns ? '<div class="ab-home-grid ab-analysis-row"><article class="ab-card"><div class="ab-card-head"><h2>' + t('分析建议', 'Analysis suggestions') + '</h2><span class="ab-tag">' + t('只读，不发布', 'Read only') + '</span></div>' + (loadError ? '<p class="ab-error">' + x(loadError) + '</p>' : analysisItems || '<p class="ab-empty">' + t('暂无分析结果。', 'No analysis results yet.') + '</p>') + '<div class="ab-home-actions">' + btn('open-runs', t('查看完整检查', 'Open full checker')) + '</div></article></div>' : '';
+    const homeActions = (bridge.can('campaign:create') ? btn('campaigns', t('新建活动', 'New campaign')) : '') + (bridge.can('import:write') ? btn('imports', t('核对 POS 与指标', 'Review POS and metrics')) : '');
+    home.innerHTML = '<div class="ab-home-top"><div><h1>' + t('今日工作台', 'Today workspace') + '</h1></div></div>' +
+      '<div class="ab-context"><span>● ' + x(health?.mode || 'unknown') + '</span><span>' + x(store ? store.name + ' · ' + store.timezone + ' · ' + store.currency : t('授权门店汇总', 'Authorized stores')) + '</span></div>' +
       '<div class="ab-stats">' + stat(t('合格订单', 'Qualified orders'), fail('metrics') ? '—' : m?.qualified_order_count ?? '—', metricsReason) + stat(t('净营收', 'Net revenue'), fail('metrics') ? '—' : money(m?.net_revenue_minor), metricsReason) + stat(t('内容待审', 'Content to review'), fail('content') ? '—' : pending.length, fail('content') ? t('未读取', 'Not loaded') : t('草稿 / 审批 / 本地复核', 'Draft / approval / local review')) + stat(t('反馈待办', 'Open feedback cases'), fail('cases') ? '—' : cases.length, fail('cases') ? t('未读取', 'Not loaded') : t('未关闭工单', 'Cases not closed')) + '</div>' +
-      '<div class="ab-home-grid"><article class="ab-card"><div class="ab-card-head"><div><p class="ab-kicker">REQUIRES YOUR DECISION</p><h2>' + t('今天先处理什么', 'What needs attention') + '</h2></div><span class="ab-tag">' + t('人工决策', 'Human decision') + '</span></div>' +
-      (fail('content') ? '<p class="ab-error">' + t('内容队列读取失败或无权限，不展示虚假的零待办。', 'Content queue is unavailable or forbidden; it is not an empty queue.') + '</p>' : pending.slice(0, 4).map((c: any) => '<div class="ab-task"><span class="ab-task-icon">↗</span><div><strong>' + x(c.title || c.content_pillar || c.id) + '</strong><small>' + x(c.status) + ' · ' + t('使用原内容审批链路', 'Uses the existing approval workflow') + '</small></div>' + btn('content', t('审阅', 'Review')) + '</div>').join('') || '<p class="ab-empty">' + t('当前没有待审内容。创建活动后，在内容审批中生成草稿。', 'No content awaiting review. Create a campaign before generating drafts.') + '</p>') +
-      '<div class="ab-home-actions">' + btn('campaigns', t('新建活动', 'New campaign')) + btn('imports', t('核对 POS 与指标', 'Review POS and metrics')) + '</div></article>' +
-      '<aside class="ab-card ab-next"><p class="ab-kicker">CONTROLLED EXECUTION</p><h2>' + t('每一步，都可追溯', 'Every step is traceable') + '</h2><p>' + t('只读技能 → 持久化检查点 → 人工审阅。外发、触达和孟语复核继续使用原业务审批。', 'Read-only skills → persisted checkpoints → human review. Dispatch and Bengali review keep their existing approval controls.') + '</p><div class="ab-flow-mini"><span>01 · Scope</span><span>02 · Evidence</span><span>03 · Review</span></div>' + btn('open-runs', t('打开运行队列 →', 'Open run queue →')) + '</aside></div>' +
-      '<div class="ab-home-grid"><article class="ab-card"><h2>' + t('行动任务', 'Action tasks') + '</h2>' + (fail('daily') ? '<p class="ab-error">' + t('任务数据未读取', 'Task data unavailable') + '</p>' : tasks.filter((a: any) => a.status !== 'done').slice(0, 3).map((a: any) => '<div class="ab-task"><div><strong>' + x(a.title) + '</strong><small>' + x(a.status) + '</small></div>' + btn('control', t('查看证据', 'View evidence')) + '</div>').join('') || '<p class="ab-empty">' + t('暂无行动任务。', 'No action tasks.') + '</p>') + '</article><article class="ab-card"><h2>' + t('来源与连接器', 'Sources and connectors') + '</h2>' + Object.entries(health?.connectors || {}).map(([key, value]: [string, any]) => '<div class="ab-connector"><strong>' + x(key) + '</strong><span>' + x(value.mode) + '</span></div>').join('') + '<small>' + t('未配置渠道不会显示为已接通。', 'Unconfigured channels never appear connected.') + '</small></article></div>';
+      '<div class="ab-home-grid"><article class="ab-card"><div class="ab-card-head"><h2>' + t('今天先处理什么', 'What needs attention') + '</h2></div>' +
+      (fail('content') ? '<p class="ab-error">' + t('内容队列读取失败或无权限，不展示虚假的零待办。', 'Content queue is unavailable or forbidden; it is not an empty queue.') + '</p>' : pending.slice(0, 4).map((c: any) => '<div class="ab-task"><span class="ab-task-icon">↗</span><div><strong>' + x(c.title || c.content_pillar || c.id) + '</strong><small>' + x(c.status) + '</small></div>' + btn('content', t('审阅', 'Review')) + '</div>').join('') || '<p class="ab-empty">' + t('当前没有待审内容。创建活动后，在内容审批中生成草稿。', 'No content awaiting review. Create a campaign before generating drafts.') + '</p>') +
+      '<div class="ab-home-actions">' + homeActions + '</div></article>' +
+      '<aside class="ab-card ab-next"><div class="ab-card-head"><h2>' + t('运行检查', 'Run checks') + '</h2><span class="ab-tag">' + t('只读', 'Read only') + '</span></div><p>' + t('外部写入已禁用。', 'External writes disabled.') + '</p>' + (canReadRuns ? btn('open-runs', t('打开运行队列 →', 'Open run queue →')) : '') + '</aside></div>' +
+      analysisCard + '<div class="ab-home-grid"><article class="ab-card"><h2>' + t('行动任务', 'Action tasks') + '</h2>' + (fail('daily') ? '<p class="ab-error">' + t('任务数据未读取', 'Task data unavailable') + '</p>' : tasks.filter((a: any) => a.status !== 'done').slice(0, 3).map((a: any) => '<div class="ab-task"><div><strong>' + x(a.title) + '</strong><small>' + x(a.status) + '</small></div>' + btn('control', t('查看证据', 'View evidence')) + '</div>').join('') || '<p class="ab-empty">' + t('暂无行动任务。', 'No action tasks.') + '</p>') + '</article><article class="ab-card"><h2>' + t('来源与连接器', 'Sources and connectors') + '</h2>' + Object.entries(health?.connectors || {}).map(([key, value]: [string, any]) => '<div class="ab-connector"><strong>' + x(key) + '</strong><span>' + x(value.mode) + '</span></div>').join('') + '</article></div>';
   }
   function renderRuns(): void {
+    if (!bridge.can('report:read')) {
+      panel.innerHTML = '<div class="ab-canvas-empty"><strong>' + t('没有编排检查权限。', 'Run-check access is unavailable.') + '</strong><p>' + t('需要报表读取权限才能查看只读分析任务。', 'Report read permission is required to view read-only analysis runs.') + '</p></div>';
+      return;
+    }
     const chosen = runs.find(r => r.id === selected) || runs[0];
     if (chosen && !selected) selected = chosen.id;
     const nodes = chosen?.nodes || [];
@@ -54,8 +66,8 @@ export function installABWorkspace(bridge: ABBridge): { update: () => void } {
     const node = nodes[nodeIndex];
     const authorized = bridge.can('report:read');
     const focused = panel.contains(document.activeElement) ? (document.activeElement as HTMLElement)?.dataset.abAction : undefined;
-    panel.innerHTML = '<div class="ab-run-header"><div><p class="ab-kicker">ADDA / RELAY</p><h1>' + t('Agent 编排', 'Agent orchestration') + '</h1><p>' + t('服务端检查点 · 确定性离线技能 · 外部写入禁用', 'Server checkpoints · Deterministic offline skills · External writes disabled') + '</p></div><div class="ab-run-actions">' + btn('reload', t('刷新', 'Refresh'), '', busy || !authorized) + btn('new', t('+ 新建任务', '+ New run'), '', busy || !authorized) + '</div></div>' +
-      '<div class="ab-run-message" role="status">' + x(loadError || message || (loaded ? t('展示当前用户最近 100 条授权任务。', 'Showing your latest 100 authorized runs.') : t('尚未读取任务。', 'Runs have not been loaded.'))) + '</div>' +
+    panel.innerHTML = '<div class="ab-run-header"><div><h1>' + t('Agent 编排', 'Agent orchestration') + '</h1></div><div class="ab-run-actions">' + btn('reload', t('刷新', 'Refresh'), '', busy || !authorized) + btn('new', t('+ 新建任务', '+ New run'), '', busy || !authorized) + '</div></div>' +
+      '<div class="ab-run-message" role="status">' + x(loadError || message || (loaded ? '' : t('尚未读取任务。', 'Runs have not been loaded.'))) + '</div>' +
       '<div class="ab-console"><aside class="ab-queue"><div class="ab-console-label">RUN QUEUE <span>' + (loaded && !loadError ? runs.length : '—') + '</span></div>' + (runs.map(r => '<button class="ab-run-item' + (r.id === selected ? ' is-selected' : '') + '" data-ab-action="select" data-ab-id="' + x(r.id) + '"><span>' + x(r.plan.toUpperCase()) + ' · v' + x(r.version) + '</span><strong>' + x(r.prompt.slice(0, 75)) + '</strong><small>' + x(statusName(r.status)) + ' · ' + x(r.storeId) + '</small></button>').join('') || '<p class="ab-empty">' + (loadError ? t('读取失败，不能判定队列为空。', 'Read failed; queue emptiness is unknown.') : t('创建一个有明确门店范围的检查任务。', 'Create a check with an explicit store scope.')) + '</p>') + '</aside><div class="ab-canvas"><div class="ab-console-label">' + t('执行图 / 顺序检查点', 'EXECUTION / SEQUENTIAL CHECKPOINTS') + '<span>READ ONLY</span></div>' +
       (chosen ? '<div class="ab-run-title"><h2>' + x(chosen.prompt) + '</h2><p>' + x(chosen.id) + ' · v' + x(chosen.version) + '</p></div><div class="ab-nodes">' + nodes.map((n: any, i: number) => '<button class="ab-node' + (i === nodeIndex ? ' is-selected' : '') + '" data-ab-node="' + i + '"><span class="ab-node-index">' + String(i + 1).padStart(2, '0') + '</span><strong>' + x(names[n.skill] || n.skill) + '</strong><small class="ab-state-' + x(n.status) + '">' + x(statusName(n.status)) + '</small><small>' + t('尝试 ', 'Attempt ') + x(n.attempts) + ' · ' + x(n.result?.status || n.error || 'not_started') + '</small></button>').join('') + '</div>' +
         '<div class="ab-run-controls">' + btn('advance', t('推进下一步', 'Advance one step'), chosen.id, busy || chosen.execution === 'background' || !['queued', 'running'].includes(chosen.status) || !!loadError) + btn('retry', t('仅重试失败节点', 'Retry failed node'), chosen.id, busy || chosen.status !== 'failed' || !chosen.nodes.some((n:any)=>n.status==='failed' && n.error==='analysis_failed' && n.attempts<=chosen.maxRetries) || !!loadError) + btn('cancel', t('取消任务', 'Cancel run'), chosen.id, busy || ['completed', 'cancelled'].includes(chosen.status) || !!loadError) + btn('export', t('导出记录', 'Export record'), chosen.id, !!loadError) + '</div>' +
@@ -70,7 +82,7 @@ export function installABWorkspace(bridge: ABBridge): { update: () => void } {
     const epoch = generation; busy = true; if (!loaded) renderRuns();
     try { const result = await bridge.api('/api/control/runs'); if (epoch !== generation) return; if (!Array.isArray(result.items)) throw new Error('invalid_run_response'); runs = result.items; if (!runs.some(r => r.id === selected)) selected = runs[0]?.id || ''; loaded = true; loadError = ''; }
     catch (error) { if (epoch === generation) { loadError = t('任务读取失败：', 'Run read failed: ') + String(error instanceof Error ? error.message : error); runs = []; loaded = false; } }
-    finally { if (epoch === generation) { busy = false; renderRuns(); } }
+    finally { if (epoch === generation) { busy = false; renderRuns(); if (panel.hidden) renderHome(); } }
   }
   function newRun(): void {
     const epoch = generation;
@@ -133,6 +145,7 @@ export function installABWorkspace(bridge: ABBridge): { update: () => void } {
     if (!snapshot.me) { home.replaceChildren(); panel.replaceChildren(); return; }
     nav.hidden = !bridge.can('report:read') || document.body.dataset.surface !== 'admin';
     renderHome(); renderRuns();
+    if (bridge.can('report:read') && document.body.dataset.activeWorkspace === 'home' && !loaded && !busy && !loadError) void reload();
     for (const [key, id] of Object.entries({ content: 'content-list', cases: 'case-list', daily: 'daily-list', imports: 'import-list', outreach: 'outreach-list', campaigns: 'campaign-list' })) {
       const target = document.getElementById(id); if (target && snapshot.errors[key]) target.innerHTML = '<p class="ab-error" role="status">' + x(snapshot.errors[key]) + '</p>';
     }

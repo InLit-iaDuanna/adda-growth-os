@@ -1,7 +1,6 @@
-export const brandPage = `<section class="page" id="page-brand" hidden>
+export const brandPage = `<section class="page" id="page-brand-detail" hidden>
 <p class="eyebrow">01 · Source of truth</p>
 <h1>品牌与菜单</h1>
-<p class="muted lead">品牌事实、价格和素材授权先录入，再明确审批。</p>
 <article class="card"><h2>母品牌与子品牌</h2><p class="muted">SUIWU 随物 → ADDA。甲方原图保留原样，界面展示不等于内容营销素材已审批。</p><div class="brand-gallery"><div><a href="/assets/brand/7846e5a3d39a673b230a47f52f4532ca.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/assets/brand/7846e5a3d39a673b230a47f52f4532ca.jpg" alt="SUIWU 英文标识"></a><small>SUIWU 英文标识</small></div><div><a href="/assets/brand/99b0b4ec1602cc2760ffed5944b53444.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/assets/brand/99b0b4ec1602cc2760ffed5944b53444.jpg" alt="SUIWU 随物双语标识"></a><small>SUIWU 随物双语标识</small></div><div><a href="/assets/brand/f78fd9085f6bde2ab8101aac1de72da9.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/assets/brand/f78fd9085f6bde2ab8101aac1de72da9.jpg" alt="SUIWU 品牌场景"></a><small>SUIWU 品牌场景</small></div><div><a href="/assets/brand/4da38778134ae0fc6f4fb0046521903b.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/assets/brand/4da38778134ae0fc6f4fb0046521903b.jpg" alt="水波场景素材"></a><small>水波场景素材</small></div></div></article>
 <div class="grid">
 <div class="card">

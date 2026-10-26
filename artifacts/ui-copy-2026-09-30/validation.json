@@ -1,0 +1,27 @@
+{
+  "goal": "ui_copy_density_2026_09_30",
+  "status": "passed",
+  "scope": "后台首页、六个工作区、旧业务页和只读 Agent 入口的无效解释文字减法",
+  "commands": [
+    {"command": "npm run typecheck", "exit": 0},
+    {"command": "npm run build", "exit": 0},
+    {"command": "npm run test:unit", "exit": 0, "passed": 4, "failed": 0},
+    {"command": "npm run test:integration", "exit": 0, "passed": 6, "failed": 0},
+    {"command": "npm run test:e2e", "exit": 0, "passed": 3, "failed": 0},
+    {"command": "npm run test:ai", "exit": 0, "cases": 30, "boundary_cases": 24, "synthetic": true},
+    {"command": "npm run test:ui", "exit": 0, "passed": 2, "failed": 0},
+    {"command": "npm test", "exit": 0, "passed": 156, "failed": 0, "skipped": 0},
+    {"command": "npm run test:browser -- --dom-harness --output artifacts/ui-copy-2026-09-30/browser-checks.json", "exit": 0, "passed": 118, "failed": 0}
+  ],
+  "preserved": [
+    "missing data remains explicit and is never rendered as zero",
+    "permission and approval boundaries remain visible",
+    "read-only analysis and disabled external writes remain visible",
+    "legacy DOM IDs, routes and API callbacks remain unchanged"
+  ],
+  "limitations": [
+    "browser evidence uses an in-memory DOM harness with real local HTTP routes",
+    "production PostgreSQL, real model reliability/cost evaluation, external channels and customer UAT remain unverified"
+  ],
+  "screenshots": "artifacts/ui-copy-2026-09-30/screenshots/"
+}

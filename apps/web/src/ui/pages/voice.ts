@@ -1,7 +1,6 @@
 export const voicePage = `<section class="page" id="page-voice" hidden>
 <p class="eyebrow">07 · Close the loop</p>
 <h1>顾客反馈</h1>
-<p class="muted lead">记录、处理、审批回复并留存人工执行证据。</p>
 <div class="grid">
 <div class="card">
 <h2>登记反馈</h2>

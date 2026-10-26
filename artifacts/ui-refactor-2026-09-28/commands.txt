@@ -1,0 +1,47 @@
+ADDA 后台信息架构重构 · 2026-09-29
+
+命令与真实退出状态：
+
+1. npm run typecheck
+   exit 0
+
+2. npm run build
+   exit 0
+
+3. npm run test:unit
+   exit 0 · 4 passed, 0 failed, 0 skipped
+
+4. npm run test:integration
+   exit 0 · 6 passed, 0 failed, 0 skipped
+   注：使用本地隔离 HTTP 测试服务。
+
+5. npm run test:e2e
+   exit 0 · 3 passed, 0 failed, 0 skipped
+   注：覆盖生产空库、后台/顾客壳层和健康检查；不是原生浏览器点击流程。
+
+6. npm run test:ai
+   exit 0 · 30 cases, 24 boundary cases；synthetic offline contract fixture，不是 live model evaluation
+
+7. npm run test:ui
+   exit 0 · 2 passed, 0 failed, 0 skipped
+
+8. npm test
+   exit 0 · 153 passed, 0 failed, 0 skipped
+
+9. npm run test:browser -- --dom-harness --output artifacts/ui-refactor-2026-09-28/browser-checks-dom.json
+   exit 0 · 118 passed, 0 failed
+   DOM + 真实 HTTP 桥模式；不把桥接请求当作原生 Cookie/导航验收。
+
+10. npm run test:browser -- --output artifacts/ui-refactor-2026-09-28/browser-checks-native.json
+   exit 0 · 118 passed, 0 failed
+   原生 Playwright Chromium；真实导航、Cookie/sessionStorage 和 390/360px 视口检查通过。
+
+11. /Applications/Google Chrome.app/Contents/MacOS/Google Chrome --headless=new --no-sandbox --disable-gpu --dump-dom http://127.0.0.1:3217/admin | rg -o 'workspace/task markers'
+    exit 0 · SSR/headless smoke found the six main route buttons (`home`, `growth`, `customers`, `data`, `store`, `brand`), five task hubs, `review-entry`, `page-orchestration`, `ADDA / TODAY`, `READ-ONLY ANALYSIS` and all five task markers in the rendered DOM。
+    Chrome 输出了 macOS `CVDisplayLinkCreateWithCGDisplay` 环境警告；本命令不是原生交互或移动端验收。
+
+12. curl -sS http://127.0.0.1:3217/admin | rg ...
+    exit 0 · 最新 SSR HTML 找到六个入口页、`review-entry`、`ADDA / TODAY`、`READ-ONLY ANALYSIS`，以及 campaign/content/feedback/outreach/import 任务入口。
+
+13. `npm run test:browser:setup`
+    exit 0 · `playwright==1.60.0`、`requests==2.32.5` 已满足，Playwright Chromium 148 已安装；依赖声明见 `requirements-browser.txt`。
