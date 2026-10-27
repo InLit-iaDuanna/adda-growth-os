@@ -1,5 +1,5 @@
 [Unit]
-Description=ADDA isolated demo web (offline provider, external writes disabled)
+Description=ADDA isolated demo web (draft-only AI provider, external writes disabled)
 After=network.target
 
 [Service]
@@ -8,6 +8,8 @@ User=adda-demo
 Group=adda-demo
 WorkingDirectory=/opt/adda-demo/current
 EnvironmentFile=/etc/adda-demo.env
+# The optional CodeBuddy CLI is a node script; it needs the pinned runtime on PATH.
+Environment=PATH=/opt/adda-demo/node/bin:/usr/bin:/bin
 ExecStart=/opt/adda-demo/node/bin/node dist/apps/web/src/server.js
 Restart=on-failure
 RestartSec=3
@@ -19,7 +21,7 @@ ProtectHome=true
 ProtectSystem=strict
 ReadWritePaths=/var/lib/adda-demo
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
-MemoryMax=512M
+MemoryMax=1G
 
 [Install]
 WantedBy=multi-user.target

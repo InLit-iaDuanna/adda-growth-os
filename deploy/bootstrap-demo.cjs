@@ -23,8 +23,11 @@ async function main() {
     const equals = line.indexOf('=');
     return [line.slice(0, equals), line.slice(equals + 1)];
   }));
-  if (env.APP_MODE !== 'demo' || env.LIVE_EXTERNAL_WRITES !== 'false' || env.AI_PROVIDER !== 'deterministic_offline') {
-    throw new Error('refusing_non_offline_demo_environment');
+  // The only live provider allowed here is the pinned CodeBuddy CLI (draft-only, tools disabled); external writes stay off.
+  const offline = env.AI_PROVIDER === 'deterministic_offline';
+  const codebuddy = env.AI_PROVIDER === 'codebuddy_cli' && env.CODEBUDDY_TRANSPORT === 'cli' && env.CODEBUDDY_BIN === '/opt/adda-demo/codebuddy/node_modules/.bin/codebuddy';
+  if (env.APP_MODE !== 'demo' || env.LIVE_EXTERNAL_WRITES !== 'false' || !(offline || codebuddy)) {
+    throw new Error('refusing_unexpected_demo_environment');
   }
   const repository = new JsonRepository(env.ADDA_DATA_FILE, 'demo');
   await repository.ensure();

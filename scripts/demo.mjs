@@ -18,7 +18,7 @@ if(existsSync(database)){
 // Explicit environment: do not inherit provider credentials or DATABASE_URL.
 // The deterministic provider remains the safe default. A local CodeBuddy CLI
 // can be enabled explicitly for this demo with AI_PROVIDER=codebuddy_cli.
-const codebuddyTransport=process.env.CODEBUDDY_TRANSPORT||(process.env.AI_PROVIDER==='codebuddy_cli'?'web_acp':'cli');
+const codebuddyTransport=process.env.CODEBUDDY_TRANSPORT||'cli';
 const env={PATH:process.env.PATH,HOME:process.env.HOME,SystemRoot:process.env.SystemRoot,
   APP_MODE:'demo',HOST:'127.0.0.1',PORT:process.env.PORT||'3000',
   ADDA_DATA_FILE:database,SESSION_SECRET:'local-demo-only-do-not-use-this-secret-in-production',
@@ -26,12 +26,13 @@ const env={PATH:process.env.PATH,HOME:process.env.HOME,SystemRoot:process.env.Sy
   CODEBUDDY_BIN:process.env.CODEBUDDY_BIN||'codebuddy',
   CODEBUDDY_MODEL:process.env.CODEBUDDY_MODEL||'deepseek-v4.1-flash',
   CODEBUDDY_EFFORT:process.env.CODEBUDDY_EFFORT||'max',
+  CODEBUDDY_AUTOCOMPACT:process.env.CODEBUDDY_AUTOCOMPACT||'1m',
   CODEBUDDY_TRANSPORT:codebuddyTransport,
   CODEBUDDY_WEB_URL:process.env.CODEBUDDY_WEB_URL||'http://127.0.0.1:64178',
   CODEBUDDY_WEB_CWD:process.env.CODEBUDDY_WEB_CWD||root,
   CODEBUDDY_WEB_TOKEN:process.env.CODEBUDDY_WEB_TOKEN||'',
-  CODEBUDDY_TIMEOUT_MS:process.env.CODEBUDDY_TIMEOUT_MS||(codebuddyTransport==='web_acp'?'300000':'120000'),
-  CODEBUDDY_MAX_OUTPUT_BYTES:process.env.CODEBUDDY_MAX_OUTPUT_BYTES||'2000000',
+  CODEBUDDY_TIMEOUT_MS:process.env.CODEBUDDY_TIMEOUT_MS||'300000',
+  CODEBUDDY_MAX_OUTPUT_BYTES:process.env.CODEBUDDY_MAX_OUTPUT_BYTES||'10000000',
   WORKER_HEARTBEAT_SECONDS:'1',ALLOW_TEST_OUTBOX:'false',LIVE_EXTERNAL_WRITES:'false'};
 const seed=spawnSync(process.execPath,['dist/scripts/seed-demo.js'],{cwd:root,env,stdio:'inherit'});
 if(seed.error || seed.status!==0){console.error(seed.error||'demo_seed_failed');process.exit(1);}

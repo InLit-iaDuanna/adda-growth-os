@@ -1,7 +1,7 @@
 /**
  * Run a real, local-only ADDA business simulation against a running demo
- * server. The server must already be configured with the CodeBuddy Web ACP
- * provider. This script never uses a fake provider and never calls an
+ * server. The server must already be configured with the CodeBuddy provider
+ * (CLI or Web ACP). This script never uses a fake provider and never calls an
  * external delivery connector.
  */
 import fs from 'node:fs/promises';
@@ -75,7 +75,7 @@ async function run() {
     const health = record('healthz', await request({}, '/api/healthz'), {});
     const ai = health.payload?.connectors?.ai;
     assertCondition(health.status === 200 && health.payload?.demo === true, 'demo_health_required', { health: health.payload });
-    assertCondition(ai?.external_call === true && ai?.provider === 'codebuddy-web_acp', 'live_web_acp_required', { ai });
+    assertCondition(ai?.external_call === true && String(ai?.provider || '').startsWith('codebuddy-'), 'live_codebuddy_required', { ai });
     report.provider = ai;
 
     const owner = await login('owner@demo.adda.local');
