@@ -26,15 +26,17 @@ import { runCodeBuddyRole } from '../../../packages/adapters/src/codebuddy';
 import { JsonRepository, verifyPassword, nowIso } from '../../../packages/db/src/repository';
 import { parseMembersCsv, parseOrdersCsv, parseRefundsCsv, type ImportKind } from '../../../packages/domain/src/imports';
 import { calculateMetrics } from '../../../packages/domain/src/metric-service';
-import type { RouterRequest } from '../../../packages/domain/src/control';
-import { runDeterministicRouter } from '../../../packages/domain/src/control-runtime';
-import { buildControlProviderPrompt, normalizeControlProviderResult, prepareControlInput, queryMetrics, runControl, validateControlOutput } from '../../../packages/domain/src/control-service';
+import { buildControlProviderPrompt, normalizeControlProviderResult, prepareControlInput, runControl, validateControlOutput } from '../../../packages/domain/src/control-service';
 import { parseControlRequest } from '../../../packages/domain/src/control-request';
 import { commandControlRun, listControlRuns } from '../../../packages/domain/src/control-runs';
 import { ATTRIBUTION_MODEL } from '../../../packages/domain/src/attribution-policy';
 import { DomainError, timestampInput, requireTimeRange } from '../../../packages/domain/src/validation';
 import { handleTaskRoute } from './task-routes';
-import { renderOwnerPage } from './v2/owner-page';
+import { handleChatRoute } from './chat-routes';
+import { handleDataRoute, handlePosPush } from './data-routes';
+import { handleTeamRoute } from './team-routes';
+import { createDailyReport, publicControlTask, publicDailyReport } from '../../../packages/adapters/src/daily-report';
+import { renderAssistantPage } from './v2/chat-page';
 import { renderConsumerV2 } from './v2/consumer-page';
 import { renderStaffPage } from './v2/staff-page';
 import { renderReviewPage } from './v2/review-page';
@@ -157,7 +159,7 @@ async function route(
   }
 
   if (pathname === '/assistant' && method === 'GET') {
-    sendPage(res, 200, renderOwnerPage()); return;
+    sendPage(res, 200, renderAssistantPage()); return;
   }
   if (pathname === '/staff' && method === 'GET') { sendPage(res, 200, renderStaffPage()); return; }
   if (pathname === '/review' && method === 'GET') { sendPage(res, 200, renderReviewPage()); return; }
@@ -287,11 +289,15 @@ async function route(
     const body = await readJson(req);
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
     const password = typeof body.password === 'string' ? body.password : '';
+    const throttleKey = email + '|' + (req.socket.remoteAddress || '');
+    if (loginLocked(throttleKey)) { sendJson(res, 429, { error_code: 'login_throttled', message: '尝试次数过多，请稍后再试 / Too many attempts, try again later', retryable: true, request_id: requestId }); return; }
     const user = repository.findUserByEmail(email);
     if (!user || user.status !== 'active' || !verifyPassword(password, user.passwordHash)) {
+      loginFailed(throttleKey);
       sendJson(res, 401, { error_code: 'invalid_credentials', message: '邮箱或密码不正确 / Invalid credentials', retryable: false, request_id: requestId });
       return;
     }
+    loginFailures.delete(throttleKey);
     const membership = repository.snapshot().memberships.find((item) => item.userId === user.id && !item.revokedAt);
     if (!membership) {
       sendJson(res, 403, { error_code: 'membership_required', message: '账号尚未加入任何租户', retryable: false, request_id: requestId });
@@ -366,6 +372,9 @@ async function route(
     return;
   }
 
+  // Cash registers push with their own bearer token, not an operator session.
+  if (await handlePosPush(req, res, parsed, repository, config, () => readJson(req))) return;
+
   if (pathname === '/api/me' && method === 'GET') {
     const context = await authenticate(req, repository, config);
     if (!context) {
@@ -397,6 +406,9 @@ async function route(
     context.actor = { ...context.actor, storeIds: [requestedScope] };
   }
 
+  if (await handleDataRoute(req, res, parsed, repository, config, context, () => readJson(req))) return;
+  if (await handleTeamRoute(req, res, parsed, repository, context, () => readJson(req))) return;
+  if (await handleChatRoute(req, res, parsed, repository, config, context, () => readJson(req))) return;
   if (await handleTaskRoute(req, res, parsed, repository, config, context, () => readJson(req))) return;
 
   // ----- Customer voice and human case loop (G07) -----
@@ -566,21 +578,18 @@ async function route(
     const asOf = typeof body.as_of === 'string' && Number.isFinite(Date.parse(body.as_of)) ? body.as_of : nowIso();
     const storeId = typeof body.store_id === 'string' ? body.store_id : null;
     if (storeId && !context.actor.storeIds.includes(storeId)) return notFound(res, requestId);
-    const reportStoreIds = storeId ? [storeId] : context.actor.storeIds;
-    const metrics = queryMetrics(repository.snapshot(), { ...context.actor, storeIds: reportStoreIds }, [{ metricKey: 'qualified_order_count' }, { metricKey: 'net_revenue_minor' }, { metricKey: 'identity_coverage' }], asOf);
-    const routerInput: RouterRequest = { skill: 'growth_analyst', prompt: '生成日报', metricQueries: metrics.map((metric) => ({ metricKey: metric.metricKey })), allowedTools: ['metric_query'], budgetMinor: 0, maxSteps: 6, maxRetries: 2, deadlineSeconds: 180 };
-    const result = runDeterministicRouter(routerInput, metrics, context.actor.userId, asOf);
-    const taskInputs = result.proposedActions.slice(0, 3);
-    const tasks = [];
-    for (const task of taskInputs) tasks.push(await repository.createControlTask({ tenantId: context.actor.tenantId, storeIds: storeId ? [storeId] : context.actor.storeIds, ownerUserId: task.ownerUserId, title: task.title, dueAt: task.dueAt, targetMetric: metrics[0]?.metricKey || 'qualified_order_count', budgetMinor: task.budgetMinor, guardrails: task.guardrails, evidenceRefs: task.evidenceRefs }));
-    const report = await repository.createDailyReport({ tenantId: context.actor.tenantId, storeId, storeIds: storeId ? [storeId] : context.actor.storeIds, metrics, dataHash: createHash('sha256').update(JSON.stringify(metrics)).digest('hex'), asOf, completeThrough: metrics.map((metric) => metric.completeThrough).filter(Boolean).sort()[0] || null, status: metrics.every(metric => metric.quality === 'missing') ? 'missing' : metrics.every(metric => metric.quality === 'verified') ? 'verified' : 'provisional', observations: result.observations.map((item) => ({ text: item.text, metricRefs: item.sourceRefs })), hypotheses: result.hypotheses, advice: result.proposedActions.map((item) => ({ text: item.title, guardrails: item.guardrails, evidenceRefs: item.evidenceRefs })), taskIds: tasks.map((task) => task.id), sourceRefs: metrics.flatMap((metric) => metric.sourceRefs), createdBy: context.actor.userId });
-    sendJson(res, 201, { report: publicDailyReport(report), tasks: tasks.map(publicControlTask), limits: result.limits });
+    const { report, tasks, limits } = await createDailyReport(repository, context.actor, storeId, asOf);
+    sendJson(res, 201, { report: publicDailyReport(report), tasks: tasks.map(publicControlTask), limits });
     return;
   }
   if (pathname === '/api/reports/daily' && method === 'GET') {
     if (!hasPermission(context.actor, 'report:read')) return forbidden(res, requestId, 'report_read_forbidden');
     const storeId = parsed.searchParams.get('store_id'); if (storeId && !context.actor.storeIds.includes(storeId)) return notFound(res, requestId);
-    sendJson(res, 200, { items: repository.listDailyReports(context.actor.tenantId, storeId ? [storeId] : context.actor.storeIds, storeId).map(publicDailyReport), tasks: repository.listControlTasks(context.actor.tenantId, storeId ? [storeId] : context.actor.storeIds).slice(0, 3).map(publicControlTask) });
+    const reports = repository.listDailyReports(context.actor.tenantId, storeId ? [storeId] : context.actor.storeIds, storeId);
+    // Priorities belong to the newest report; older reports' tasks must not crowd them out.
+    const latest = [...reports].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+    const tasks = latest ? repository.listControlTasks(context.actor.tenantId, storeId ? [storeId] : context.actor.storeIds).filter(task => latest.taskIds.includes(task.id)) : [];
+    sendJson(res, 200, { items: reports.map(publicDailyReport), tasks: tasks.map(publicControlTask) });
     return;
   }
   const controlTaskMatch = pathname.match(/^\/api\/control-tasks\/([^/]+)\/complete$/);
@@ -1719,6 +1728,22 @@ function validLocalTime(value: unknown): value is string {
   return Boolean(match && Number(match[1]) < 24 && Number(match[2]) < 60);
 }
 
+/** Sign-in throttling: after 10 failures for one email from one address, wait 15 minutes. */
+const LOGIN_MAX_FAILURES = 10;
+const LOGIN_WINDOW_MS = 15 * 60_000;
+const loginFailures = new Map<string, { count: number; first: number }>();
+function loginLocked(key: string): boolean {
+  const entry = loginFailures.get(key);
+  if (entry && Date.now() - entry.first > LOGIN_WINDOW_MS) { loginFailures.delete(key); return false; }
+  return !!entry && entry.count >= LOGIN_MAX_FAILURES;
+}
+function loginFailed(key: string) {
+  const entry = loginFailures.get(key);
+  if (!entry || Date.now() - entry.first > LOGIN_WINDOW_MS) loginFailures.set(key, { count: 1, first: Date.now() });
+  else entry.count += 1;
+  if (loginFailures.size > 10_000) loginFailures.clear();
+}
+
 async function readJson(req: IncomingMessage, maxBytes = MAX_BODY_BYTES): Promise<Record<string, any>> {
   const chunks: Buffer[] = [];
   let length = 0;
@@ -1871,12 +1896,6 @@ function publicReplyRevision(item: any): Record<string, unknown> {
 }
 function publicVoiceTask(item: any): Record<string, unknown> {
   return { id: item.id, case_id: item.caseId, owner_user_id: item.ownerUserId, kind: item.kind, status: item.status, due_at: item.dueAt, evidence: item.evidence, created_at: item.createdAt, completed_at: item.completedAt };
-}
-function publicControlTask(item: any): Record<string, unknown> {
-  return { id: item.id, store_ids: item.storeIds, owner_user_id: item.ownerUserId, title: item.title, due_at: item.dueAt, target_metric: item.targetMetric, budget_minor: item.budgetMinor, guardrails: item.guardrails, evidence_refs: item.evidenceRefs, status: item.status, completion_evidence: item.completionEvidence || null, created_at: item.createdAt };
-}
-function publicDailyReport(item: any): Record<string, unknown> {
-  return { id: item.id, tenant_id: item.tenantId, store_id: item.storeId, store_ids: item.storeIds, version: item.version, as_of: item.asOf, complete_through: item.completeThrough, status: item.status, metrics: item.metrics, data_hash: item.dataHash, observations: item.observations, hypotheses: item.hypotheses, advice: item.advice, task_ids: item.taskIds, source_refs: item.sourceRefs, restated_from: item.restatedFrom, created_by: item.createdBy, created_at: item.createdAt };
 }
 
 async function readRawBody(req: IncomingMessage): Promise<Buffer> {
