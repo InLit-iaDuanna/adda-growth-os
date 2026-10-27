@@ -45,6 +45,58 @@ test('CodeBuddy provider rejects parseable JSON that violates the role contract'
   }
 });
 
+test('CodeBuddy CLI 2.x message array: only the StructuredOutput tool is enabled and the final result is used', async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'adda-codebuddy-array-'));
+  const binary = path.join(directory, 'fake-codebuddy');
+  // Mirrors CodeBuddy CLI 2.164 `--output-format json`: a message log ending in a `result` record.
+  await writeFile(binary, `#!/usr/bin/env node
+const args = process.argv.slice(2), tools = args[args.indexOf('--tools') + 1];
+const done = tools === 'StructuredOutput' ? { structured_output: { status: 'pass', issues: [], evidence_refs: [] }, result: '' } : { result: 'StructuredOutput tool unavailable' };
+process.stdout.write(JSON.stringify([
+  { type: 'message', role: 'user', content: [{ type: 'input_text', text: '{"status":"fail","issues":[],"evidence_refs":[]}' }] },
+  { type: 'function_call', name: 'StructuredOutput', arguments: '{}' },
+  { type: 'result', subtype: 'success', is_error: false, ...done }
+]));
+`);
+  await chmod(binary, 0o755);
+  const result = await runCodeBuddyRole(config(binary, 'codebuddy_cli'), { role: 'reviewer', prompt: '{}' });
+  assert.equal(result.ok, true);
+  if (result.ok) assert.deepEqual(result.value, { status: 'pass', issues: [], evidence_refs: [] });
+});
+
+test('CodeBuddy CLI result marked is_error is a process failure, not a schema guess', async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'adda-codebuddy-error-'));
+  const binary = path.join(directory, 'fake-codebuddy');
+  await writeFile(binary, '#!/usr/bin/env node\nprocess.stdout.write(JSON.stringify([{type:"result",subtype:"error_max_turns",is_error:true,result:"Authentication required"}]));\n');
+  await chmod(binary, 0o755);
+  const result = await runCodeBuddyRole(config(binary, 'codebuddy_cli'), { role: 'reviewer', prompt: '{}' });
+  assert.equal(result.ok, false);
+  if (!result.ok) {
+    assert.equal(result.errorCode, 'process_failed');
+    assert.match(result.message, /Authentication required/);
+  }
+});
+
+test('CodeBuddy CLI that is not logged in reports a login failure', async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'adda-codebuddy-login-'));
+  const binary = path.join(directory, 'fake-codebuddy');
+  await writeFile(binary, '#!/usr/bin/env node\nprocess.stdout.write("Authentication required. Please use /login command to sign in to your account\\n");\n');
+  await chmod(binary, 0o755);
+  const result = await runCodeBuddyRole(config(binary, 'codebuddy_cli'), { role: 'reviewer', prompt: '{}' });
+  assert.equal(result.ok, false);
+  if (!result.ok) { assert.equal(result.errorCode, 'auth_required'); assert.match(result.message, /未登录/); }
+});
+
+test('CodeBuddy CLI that reports 401 on stderr with exit code 0 is a login failure, not invalid JSON', async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'adda-codebuddy-login-stderr-'));
+  const binary = path.join(directory, 'fake-codebuddy');
+  await writeFile(binary, '#!/usr/bin/env node\nprocess.stderr.write("401 Authentication required. Please use /login\\n");\n');
+  await chmod(binary, 0o755);
+  const result = await runCodeBuddyRole(config(binary, 'codebuddy_cli'), { role: 'reviewer', prompt: '{}' });
+  assert.equal(result.ok, false);
+  if (!result.ok) assert.equal(result.errorCode, 'auth_required');
+});
+
 test('CodeBuddy Web ACP parser collects JSON-RPC SSE frames', () => {
   const frames = parseAcpSse('event: message\ndata: {"jsonrpc":"2.0","method":"session/update"}\n\n:keepalive\n\n' + 'data: {"jsonrpc":"2.0","id":1,"result":{"ok":true}}\n\n');
   assert.deepEqual(frames, [{ jsonrpc: '2.0', method: 'session/update' }, { jsonrpc: '2.0', id: 1, result: { ok: true } }]);

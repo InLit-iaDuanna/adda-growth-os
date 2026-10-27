@@ -203,7 +203,8 @@ test('assistant: compatible model saves encrypted credentials, includes goals an
 test('assistant: model DNS selects only allowed connection candidates and rejects private-only destinations', async () => {
   const publicAddress = { address: '93.184.215.14', family: 4 };
   assert.deepEqual(selectModelAddresses('model.example', [{ address: '::ffff:0:5db8:d70e', family: 6 }, publicAddress, { address: '127.0.0.1', family: 4 }]), [publicAddress]);
-  assert.deepEqual(selectModelAddresses('localhost', [{ address: '::1', family: 6 }]), [{ address: '::1', family: 6 }]);
+  assert.deepEqual(selectModelAddresses('localhost', [{ address: '::1', family: 6 }], 503, true), [{ address: '::1', family: 6 }]);
+  assert.throws(() => selectModelAddresses('localhost', [{ address: '::1', family: 6 }]), (e: any) => e.code === 'model_private_address_blocked', 'loopback needs an explicit opt-in');
   for (const address of ['127.0.0.1', '10.0.0.1', '172.16.0.1', '192.168.1.1', '169.254.169.254', '::1', 'fd00::1', '::ffff:127.0.0.1']) {
     assert.throws(() => selectModelAddresses('model.example', [{ address, family: address.includes(':') ? 6 : 4 }]), (e: any) => e.code === 'model_private_address_blocked');
   }
@@ -221,7 +222,7 @@ test('assistant: model redirects, truncated responses, invalid JSON and timeouts
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   try {
     for (const [path, expected] of [['redirect','model_redirect_blocked'],['truncated','model_output_incomplete'],['invalid','model_json_invalid'],['timeout','model_timeout']]) {
-      await assert.rejects(callCompatibleModel({ tenantId: 'synthetic', storeId: 'store', mode: 'compatible', baseUrl: `${base}/${path}`, encryptedKey: sealModelKey('synthetic', 'secret', 'synthetic:store'), model: 'synthetic', maxTokens: 128, timeoutMs: 40, tokenField: 'max_tokens' }, 'secret', 'Return JSON.'), (e: any) => e.code === expected);
+      await assert.rejects(callCompatibleModel({ tenantId: 'synthetic', storeId: 'store', mode: 'compatible', baseUrl: `${base}/${path}`, encryptedKey: sealModelKey('synthetic', 'secret', 'synthetic:store'), model: 'synthetic', maxTokens: 128, timeoutMs: 40, tokenField: 'max_tokens' }, 'secret', 'Return JSON.', true), (e: any) => e.code === expected);
     }
   } finally { server.closeAllConnections(); await new Promise<void>(r => server.close(() => r())); }
 });

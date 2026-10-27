@@ -1,13 +1,15 @@
-"""Native-browser acceptance for the ADDA v2 interface (three languages, all four surfaces).
-Isolated synthetic database only; no external sends, no real model."""
+"""Native-browser acceptance for the ADDA v2 interface (three languages, all four surfaces): the
+conversation-first store assistant with its live Agent process map, cashier desk, review queue and
+customer H5. Isolated synthetic database only; no external sends, no real model."""
 from __future__ import annotations
 import datetime, json, os, re, subprocess, tempfile, shutil, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / 'artifacts/v2-ui-2026-10-27'
-SHOTS = OUT / 'screenshots'
+OUT = ROOT / 'artifacts/agent-workspace-2026-10-28'
+SHOTS_NAME = 'browser'
+SHOTS = OUT / 'screenshots' / SHOTS_NAME
 SHOTS.mkdir(parents=True, exist_ok=True)
 DATA = Path(tempfile.mkdtemp(prefix='.tmp-v2-browser-', dir=ROOT))
 checks: list[dict] = []
@@ -60,7 +62,10 @@ try:
 
         # ── Owner: login screen and three languages ──
         # The browser runs in Shanghai while the demo store is in Dhaka: entered times must follow the store.
-        owner_ctx = browser.new_context(viewport={'width': 1440, 'height': 960}, timezone_id='Asia/Shanghai', accept_downloads=True, permissions=['clipboard-read', 'clipboard-write'])
+        owner_ctx = browser.new_context(viewport={'width': 1440, 'height': 960}, timezone_id='Asia/Shanghai', accept_downloads=True)
+        # The hosted demo is also reached over plain http, which is not a secure context: no randomUUID, no clipboard API.
+        # Remove both so every owner flow below proves it works there too.
+        owner_ctx.add_init_script('delete Crypto.prototype.randomUUID; Object.defineProperty(Navigator.prototype, "clipboard", { get: () => undefined });')
         page = watch(owner_ctx.new_page())
         page.goto(base + '/assistant')
         expect(page.locator('#signin')).to_be_visible()
@@ -75,56 +80,92 @@ try:
 
         page.locator('#demo-login').click()
         expect(page.locator('#app')).to_be_visible()
-        for nav in ['today', 'tasks', 'metrics', 'approvals', 'content', 'campus', 'members', 'reviews', 'settings']:
-            expect(page.locator(f'.nl[data-nav="{nav}"]')).to_be_visible()
-        expect(page.locator('.nl[data-nav="today"]')).to_have_text(re.compile('Overview'))
-        expect(page.locator('#mode-bar')).to_be_visible()
-        record('owner sees all nine permitted areas and the demo banner')
+        expect(page.locator('#chat-form')).to_be_visible()
+        assert page.locator('#mode-bar').count() == 0, 'no demo banner across the top'
+        expect(page.locator('#ws-nav a')).to_have_count(7)
+        expect(page.locator('#ws-nav')).to_have_text(re.compile('Conversation.*Dashboard.*Tasks.*Members.*Customer voice.*Store profile.*Store management', re.S))
+        assert page.locator('#chips [data-chip]').count() >= 7
+        record('owner lands in the conversation; the rail holds Dashboard, Tasks, Members, Customer voice, Store profile and Store management; no demo banner')
 
-        for lang, label in [('zh-CN', '概览'), ('bn', 'সারসংক্ষেপ'), ('en', 'Overview')]:
-            page.locator(f'.topbar [data-lang="{lang}"]').click()
-            expect(page.locator('.nl[data-nav="today"] span').first).to_have_text(label)
-            expect(page.locator('.stats .stat')).to_have_count(4)
-            shot(page, f'overview-{lang}-desktop')
+        for lang, text in [('zh-CN', '你好，今天想先做什么？'), ('bn', 'স্বাগতম। আজ কী দিয়ে শুরু করবেন?'), ('en', 'Good to see you. What should we get done?')]:
+            page.locator(f'.top [data-lang="{lang}"]').click()
+            expect(page.locator('.welcome h2')).to_have_text(text)
+            shot(page, f'welcome-{lang}-desktop', full=False)
         page.reload()
-        expect(page.locator('.nl[data-nav="today"] span').first).to_have_text('Overview')
+        expect(page.locator('.welcome h2')).to_have_text('Good to see you. What should we get done?')
         record('language switch re-renders the same layout and persists across reloads')
 
-        # ── Daily report with ≤3 tasks ──
-        page.locator('[data-action="report-generate"]').click()
-        expect(page.locator('#toast')).to_contain_text('Daily report updated')
-        expect(page.locator('.report-h .pill')).to_be_visible()
-        assert page.locator('.todo').count() <= 3
-        expect(page.locator('form[data-ctask]').first).to_be_visible()
+        # ── Conversation first: a greeting is answered, not turned into a task ──
+        page.locator('#chat-text').fill('hi')
+        page.locator('#chat-text').press('Enter')
+        expect(page.locator('.msg.agent .reply').last).to_contain_text('Agent', timeout=30000)
+        hi = page.locator('.msg.agent').last
+        hi.locator('.pipe').evaluate('d => { d.open = true }')
+        expect(hi.locator('.ps')).to_have_count(5)
+        expect(hi.locator('.ps', has_text='Agent thinks')).to_contain_text('answer')
+        assert page.locator('.draft').count() == 0, 'a greeting creates no draft'
+        shot(page, 'chat-hi-en')
+        record('"hi" gets a reply from the Agent; its pipeline shows only the five steps that ran; no task')
+
+        # ── Daily brief chip ──
+        page.locator('[data-chip="brief"]').click()
+        expect(page.locator('.brief')).to_be_visible()
+        assert page.locator('.brief .bt li').count() <= 3
+        page.locator('.msg.agent .pipe').last.evaluate('d => { d.open = true }')
+        expect(page.locator('.msg.agent .ps', has_text='Data completeness').last).to_be_visible()
         page.locator('form[data-ctask] input[name="evidence"]').first.fill('Synthetic QA: checked the metric source.')
         page.locator('form[data-ctask] button').first.click()
         expect(page.locator('#toast')).to_contain_text('Task marked done')
-        expect(page.locator('.todo .pill-ok').first).to_be_visible()
-        record('daily report generated from verified metrics; owner closes a task with evidence')
+        expect(page.locator('.brief small.ok').first).to_be_visible()
+        shot(page, 'brief-en')
+        record('daily brief in the thread: verified metrics only, at most three priorities, closed with evidence, its steps recorded')
 
-        # ── Work task: create → generate → confirm → download → publish receipt ──
-        page.locator('#task-create textarea[name="goal"]').fill('QA synthetic: one short English post for the test product.')
-        page.locator('#task-create [data-kind="copy"]').click()
-        page.locator('#task-create details summary').click()
-        page.locator('#task-create label.check', has_text='Synthetic test product').locator('input').check()
-        page.locator('#task-create .btn-primary').click()
-        wait_hash(page, '#task/')
+        # ── An explicit request: the Agent decides to draft; one pipeline from message to confirmation ──
+        page.locator('#new-chat').click()
+        expect(page.locator('.welcome')).to_be_visible()
+        for lang in ['zh-CN', 'bn']:
+            if page.locator(f'[data-out="{lang}"]').get_attribute('aria-pressed') == 'true':
+                page.locator(f'[data-out="{lang}"]').click()
+        page.locator('#chat-text').fill('QA synthetic: write one short English post for the test product.')
+        page.locator('#chat-text').press('Enter')
+        expect(page.locator('.msg.user').last).to_have_text('QA synthetic: write one short English post for the test product.')
         expect(page.locator('[data-action="task-confirm"]')).to_be_visible(timeout=30000)
+        live = page.locator('.msg.agent').last
+        live.locator('.pipe').evaluate('d => { d.open = true }')
+        expect(live.locator('.ps[data-stage="act"]')).to_contain_text('Start a draft')
+        expect(live.locator('.ps', has_text='Number check')).to_be_visible()
+        assert live.locator('.ps.is-wait, .ps.is-running, .ps.is-skip').count() == 0, 'a finished run shows no pending or skipped steps'
+        expect(live.locator('.ps[data-stage="you"]')).to_be_visible()
         shot(page, 'task-ready-en')
         page.locator('[data-action="task-confirm"]').click()
+        expect(page.locator('#toast')).to_contain_text('Version confirmed')
         expect(page.locator('[data-action="task-download"]')).to_be_visible()
+        page.locator('[data-action="task-copy"]').click()
+        expect(page.locator('#toast')).to_contain_text('Copied')
         with page.expect_download() as dl:
             page.locator('[data-action="task-download"]').click()
         assert dl.value.suggested_filename.endswith('.md')
         page.locator('#task-publish input[name="evidence_url"]').fill('https://example.com/synthetic-post')
         page.locator('#task-publish button').click()
-        expect(page.locator('a.row-meta', has_text='https://example.com/synthetic-post')).to_be_visible()
-        record('task drafted, confirmed, kit downloaded and manual publication recorded')
+        expect(page.locator('#toast')).to_contain_text('Publication recorded')
+        record('the Agent drafts on request; confirmed, copied, kit downloaded and manual publication recorded (without secure-context APIs)')
 
-        # ── Approvals: Bengali review → submit → approve ──
-        page.goto(base + '/assistant#approvals')
-        expect(page.locator('#page-title')).to_have_text('Approvals')
-        page.locator('a.tc').first.click()
+        # ── Revision by just saying it; the earlier run is frozen, its confirmation invalidated ──
+        page.locator('#chat-text').fill('shorter please')
+        page.locator('#chat-text').press('Enter')
+        expect(page.locator('.draft.old')).to_have_count(1, timeout=30000)
+        expect(page.locator('[data-action="task-confirm"]')).to_be_visible(timeout=30000)
+        latest = page.locator('.msg.agent').last
+        latest.locator('.pipe').evaluate('d => { d.open = true }')
+        expect(latest.locator('.ps', has_text='Old confirmations')).to_contain_text('1 invalidated')
+        expect(latest.locator('.ps', has_text='Previous version')).to_contain_text('Based on v1')
+        shot(page, 'task-revised-en')
+        record('a revision cue revises the draft; the previous version and its confirmation are handled explicitly')
+
+        # ── Tasks page: content waiting → Bengali review → submit → approve ──
+        page.goto(base + '/assistant#page/tasks')
+        expect(page.locator('#thread-title')).to_have_text('Tasks')
+        page.locator('#view a.tc').first.click()
         expect(page.locator('[data-action="cr-bn"][data-decision="reviewed"]')).to_be_visible()
         page.locator('[data-action="cr-tab"]', has_text='BN').click()
         expect(page.locator('.ri-b[lang="bn"]')).to_be_visible()
@@ -133,46 +174,22 @@ try:
         expect(page.locator('#toast')).to_contain_text('Bengali review recorded')
         page.locator('[data-action="cr-submit"]').click()
         expect(page.locator('#toast')).to_contain_text('Submitted for approval')
-        expect(page.locator('[data-action="cr-approve"]')).to_be_visible()
         page.locator('[data-action="cr-approve"]').click()
-        expect(page.locator('.card-head .pill')).to_have_text('Approved')
-        record('content: Bengali human review, submission and approval of the exact version')
+        expect(page.locator('#view .card-head .pill')).to_have_text('Approved')
+        record('tasks page: Bengali human review, submission and approval of the exact version')
 
-        # ── Metrics: CSV preview then commit ──
-        page.goto(base + '/assistant#metrics')
-        paid = (datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=6))) - datetime.timedelta(hours=2)).replace(microsecond=0).isoformat()
-        page.locator('#csv-simple-content').fill(f'order_id,paid_at,amount\nQA-V2-0001,{paid},12.50')
-        page.locator('#csv-simple .btn-primary').click()
-        expect(page.locator('[data-action="csv-commit"]')).to_be_visible()
-        page.locator('[data-action="csv-commit"]').click()
-        expect(page.locator('#toast')).to_contain_text('Imported')
-        record('POS CSV previewed before commit; import reconciled')
-
-        # ── Remaining operations areas render without errors ──
-        for area in ['content', 'campus', 'members', 'reviews', 'settings', 'tasks']:
-            page.goto(base + '/assistant#' + area)
-            expect(page.locator('#view .notice-err')).to_have_count(0)
+        # ── Workspace pages load from real APIs ──
+        for area in ['dashboard', 'dashboard/analysis', 'dashboard/sim', 'tasks', 'members', 'reviews', 'settings', 'team']:
+            page.goto(base + '/assistant#page/' + area)
+            expect(page.locator('#workspace')).to_be_visible()
             expect(page.locator('#view .loading')).to_have_count(0)
-            shot(page, f'{area}-en-desktop')
-        record('content, campus, members, reviews, settings and tasks load from real APIs')
-
-        # ── Store-timezone conversion: 10:00 in Dhaka is 04:00Z regardless of the browser zone ──
-        page.goto(base + '/assistant#campus')
-        page.locator('details', has_text=re.compile('New campaign')).locator('summary').first.click()
-        page.locator('#campaign-new input[name="name"]').fill('QA v2 timezone check')
-        page.locator('#campaign-new input[name="start_at"]').fill('2026-11-01T10:00')
-        page.locator('#campaign-new input[name="end_at"]').fill('2026-11-30T22:00')
-        page.locator('#campaign-new button.btn-primary').click()
-        expect(page.locator('#toast')).to_contain_text('Campaign draft created')
-        stored = page.evaluate("fetch('/api/campaigns?store_id=sto_demo_01').then(r => r.json()).then(d => d.items.find(c => c.name === 'QA v2 timezone check'))")
-        tz = page.evaluate("fetch('/api/assistant/store?store_id=sto_demo_01').then(r => r.json()).then(d => d.store.timezone)")
-        assert tz == 'Asia/Dhaka', tz
-        assert stored['start_at'].startswith('2026-11-01T04:00:00'), stored['start_at']
-        assert stored['end_at'].startswith('2026-11-30T16:00:00'), stored['end_at']
-        record('campaign times are converted with the store timezone (Dhaka), not the browser timezone (Shanghai)')
+            expect(page.locator('#view .notice-err')).to_have_count(0)
+            shot(page, 'page-' + area.replace('/', '-') + '-en', full=False)
+        assert page.locator('#csv-simple').count() == 0
+        record('dashboard (live, analysis, simulated sales), tasks, members, customer voice, store profile and store management open as pages; no CSV import')
 
         # ── Outreach: approve template → approve audience snapshot → export manual list ──
-        page.goto(base + '/assistant#members')
+        page.goto(base + '/assistant#page/members')
         page.locator('details', has_text=re.compile('New outreach draft')).locator('summary').first.click()
         page.locator('#outreach-new input[name="template_id"]').fill('qa-v2-welcome')
         page.locator('#outreach-new textarea[name="template_text"]').fill('Synthetic QA message — not sent.')
@@ -186,10 +203,10 @@ try:
         assert dl.value.suggested_filename.endswith('.json')
         exported = json.loads(Path(dl.value.path()).read_text())
         assert exported['contact_fields_included'] is False
-        record('outreach approved for a fixed audience snapshot and exported without contact fields')
+        record('members: outreach approved for a fixed audience snapshot and exported without contact fields')
 
         # ── Customer voice: reply draft → submit → approve → manual task → completion evidence ──
-        page.goto(base + '/assistant#reviews')
+        page.goto(base + '/assistant#page/reviews')
         def open_feedback():
             page.locator('[data-action="voice-open"]').first.click()
         open_feedback()
@@ -200,32 +217,58 @@ try:
             open_feedback()
             page.locator(f'[data-action="reply-step"][data-step="{step}"]').click()
             expect(page.locator('#toast')).to_contain_text(toast)
-        expect(page.locator('form[data-voicetask]').first).to_be_visible()
         page.locator('form[data-voicetask] input[name="evidence"]').first.fill('Synthetic QA: replied manually in store chat.')
         page.locator('form[data-voicetask] button').first.click()
         expect(page.locator('#toast')).to_contain_text('nothing was sent by the system')
         shot(page, 'reviews-closed-loop-en')
         record('customer voice: reply approved, manual task created and completed with evidence; nothing auto-sent')
 
-        page.goto(base + '/assistant#settings')
-        page.locator('details', has_text='Register media').locator('summary').click()
-        page.locator('#asset-add input[name="storage_key"]').fill('synthetic/qa-v2-cup.jpg')
-        page.locator('#asset-add input[name="checksum"]').fill('synthetic-qa-v2')
-        page.locator('#asset-add input[value="organic_social"]').check()
-        page.locator('#asset-add button').click()
-        expect(page.locator('#toast')).to_contain_text('Media registered')
-        expect(page.locator('.row-title', has_text='synthetic/qa-v2-cup.jpg')).to_be_visible()
-        record('licensed media registered with rights and allowed uses')
+        # ── Store management: add a cashier, change the role ──
+        page.goto(base + '/assistant#page/team')
+        page.locator('#team-add input[name="display_name"]').fill('QA Cashier')
+        page.locator('#team-add input[name="email"]').fill('qa-cashier@demo.adda.local')
+        page.locator('#team-add select[name="role"]').select_option('CASHIER')
+        page.locator('#team-add button').click()
+        expect(page.locator('#toast')).to_contain_text('Account added')
+        row = page.locator('.staff', has_text='qa-cashier@demo.adda.local')
+        expect(row).to_be_visible()
+        row.locator('select').select_option('STORE_MANAGER')
+        expect(page.locator('#toast')).to_contain_text('Role changed')
+        expect(page.locator('.staff', has_text='qa-cashier@demo.adda.local').locator('select')).to_have_value('STORE_MANAGER')
+        expect(page.locator('.till')).to_be_visible()
+        shot(page, 'team-en')
+        record('store management: the owner adds a staff account and changes its role; the till is listed with its link')
+
+        # ── Simulated sales (demo): the rule table back-fills today and streams orders ──
+        page.goto(base + '/assistant#page/dashboard/sim')
+        page.locator('#sim-start select[name="engine"]').select_option('rules')
+        page.locator('#sim-start select[name="backfill_days"]').select_option('7')
+        page.locator('#sim-start button').click()
+        expect(page.locator('.sim-status.is-running')).to_be_visible(timeout=20000)
+        page.locator('[data-action="sim-stop"]').click()
+        expect(page.locator('#toast')).to_contain_text('Simulator stopped')
+        page.goto(base + '/assistant#page/dashboard')
+        expect(page.locator('.dash-grid .chart').first).to_be_visible()
+        expect(page.locator('.feed li').first).to_contain_text('simulated')
+        shot(page, 'dashboard-en')
+        record('simulated sales back-fill a week through the POS path; the dashboard shows the trend and a live feed marked simulated')
 
         mobile = watch(owner_ctx.new_page())
         mobile.set_viewport_size({'width': 390, 'height': 844})
         for lang in ['zh-CN', 'bn']:
-            mobile.goto(base + '/assistant#today')
-            mobile.locator(f'.topbar [data-lang="{lang}"]').click()
-            expect(mobile.locator('.stats')).to_be_visible()
+            mobile.goto(base + '/assistant')
+            mobile.locator(f'.top [data-lang="{lang}"]').click()
+            expect(mobile.locator('#chat-form')).to_be_visible()
             assert mobile.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), 'horizontal overflow on mobile'
-            shot(mobile, f'overview-{lang}-mobile')
-        record('mobile overview has no horizontal overflow in Chinese and Bengali')
+            shot(mobile, f'thread-{lang}-mobile', full=False)
+        mobile.goto(base + '/assistant#page/dashboard')
+        expect(mobile.locator('.dash')).to_be_visible()
+        assert mobile.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), 'dashboard overflows on mobile'
+        shot(mobile, 'dashboard-mobile', full=False)
+        mobile.locator('#rail-toggle').click()
+        expect(mobile.locator('#ws-nav a').first).to_be_visible()
+        shot(mobile, 'rail-mobile', full=False)
+        record('mobile: conversation and dashboard without horizontal overflow; the rail opens as a drawer')
 
         # ── Customer H5: register → verify → coupon, in Bengali ──
         cust_ctx = browser.new_context(viewport={'width': 390, 'height': 844})
@@ -249,18 +292,31 @@ try:
         shot(cust, 'consumer-coupon-zh-mobile')
         record('customer registers, verifies in test mode and receives a coupon; UI follows the chosen language')
 
-        # ── Cashier desk ──
-        staff_ctx = browser.new_context(viewport={'width': 1280, 'height': 900})
+        # ── Cashier H5: settle a sale; it is on the owner's dashboard at once ──
+        staff_ctx = browser.new_context(viewport={'width': 390, 'height': 844})
         staff = watch(staff_ctx.new_page())
         staff.goto(base + '/staff')
         staff.locator('#demo-login').click()
-        expect(staff.locator('#coupon-reserve')).to_be_visible()
+        expect(staff.locator('.menu-grid .item').first).to_be_visible()
+        staff.locator('.surface-top [data-lang="en"]').click()
+        expect(staff.locator('.page-title')).to_have_text('Cashier')
+        staff.locator('.menu-grid .item').first.click()
+        staff.locator('.menu-grid .item').first.click()
+        expect(staff.locator('.cart li b').first).to_have_text('2')
+        staff.locator('[data-action="till-pay"]').click()
+        expect(staff.locator('#till-result .notice-ok')).to_contain_text('Paid')
+        order_no = re.search(r'R-[0-9A-F]{12}', staff.locator('#till-result').inner_text()).group(0)
+        assert staff.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), 'till overflows on mobile'
+        shot(staff, 'till-paid-mobile')
+        page.goto(base + '/assistant#page/dashboard')
+        expect(page.locator('.feed')).to_contain_text(re.compile('Test|Synthetic|tea', re.I))
+        staff.locator('.till-more, details.card summary').last.click()
         staff.locator('#coupon-reserve input[name="coupon_token"]').fill(coupon)
         staff.locator('#coupon-reserve button').click()
         expect(staff.locator('#reserve-result .notice-ok')).to_be_visible()
-        assert staff.locator('#match-coupon').input_value()
+        assert staff.locator('#match-order').input_value() == order_no, 'the coupon match is pre-filled with the order just settled'
         shot(staff, 'staff-reserved')
-        record('cashier reserves the coupon; revenue waits for the POS match')
+        record('cashier H5: products tapped, settled as an order priced by the server, on the dashboard at once; coupon matched to that order')
 
         # ── Language review surface ──
         rev_ctx = browser.new_context(viewport={'width': 1280, 'height': 900})

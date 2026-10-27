@@ -3,6 +3,8 @@ import fs from 'node:fs/promises';
 import { startTestApp, TestClient } from '../packages/testing/src/http';
 import { processControlRunsOnce } from '../packages/adapters/src/control-worker';
 import { processWorkTasksOnce } from '../packages/adapters/src/task-agent';
+import { processAgentTurnsOnce } from '../packages/adapters/src/agent-turn';
+import { processSimulatorOnce } from '../packages/adapters/src/simulator-worker';
 
 export const post = (client:TestClient, path:string, data:unknown={}) => client.request(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)});
 export const patch = (client:TestClient, path:string, data:unknown={}) => client.request(path,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(data)});
@@ -33,7 +35,7 @@ if(require.main===module){
   void unifiedFixture(process.env.ADDA_UI_TEST_DATA_FILE ? {dataFile:process.env.ADDA_UI_TEST_DATA_FILE} : {}).then(f=>{
     console.log(JSON.stringify({baseUrl:f.app.baseUrl,sourceUrl:f.sourceUrl,revisionId:f.revisionId,campaignId:f.campaignId,offerId:f.offerId,sourceToken:f.sourceToken,dataFile:f.app.config.dataFile}));
     let busy=false;
-    const timer=setInterval(()=>{if(busy)return;busy=true;void processControlRunsOnce(f.app.repository).then(()=>processWorkTasksOnce(f.app.repository,f.app.config)).catch(()=>undefined).finally(()=>{busy=false;});},300);
+    const timer=setInterval(()=>{if(busy)return;busy=true;void processControlRunsOnce(f.app.repository).then(()=>processAgentTurnsOnce(f.app.repository,f.app.config)).then(()=>processWorkTasksOnce(f.app.repository,f.app.config)).then(()=>processSimulatorOnce(f.app.repository,f.app.config)).catch(()=>undefined).finally(()=>{busy=false;});},300);
     const stop=async()=>{clearInterval(timer);if(process.env.ADDA_UI_TEST_KEEP_DATA==='true')await f.app.close();else await f.close();process.exit(0);};process.once('SIGTERM',()=>void stop());process.once('SIGINT',()=>void stop());
   }).catch(error=>{console.error(error);process.exitCode=1;});
 }

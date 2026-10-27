@@ -8,7 +8,8 @@ import { ownerDict } from '../apps/web/src/v2/i18n/owner';
 import { opsDict } from '../apps/web/src/v2/i18n/ops';
 import { surfaceDict } from '../apps/web/src/v2/i18n/surfaces';
 import { mergeDicts } from '../apps/web/src/v2/document';
-import { renderOwnerPage } from '../apps/web/src/v2/owner-page';
+import { renderAssistantPage } from '../apps/web/src/v2/chat-page';
+import { chatDict } from '../apps/web/src/v2/i18n/chat';
 import { renderStaffPage } from '../apps/web/src/v2/staff-page';
 import { renderReviewPage } from '../apps/web/src/v2/review-page';
 import { renderConsumerV2 } from '../apps/web/src/v2/consumer-page';
@@ -16,7 +17,7 @@ import { renderConsumerV2 } from '../apps/web/src/v2/consumer-page';
 const apps: Awaited<ReturnType<typeof startTestApp>>[] = [];
 after(async () => { for (const app of apps) await app.close(); });
 
-const all = mergeDicts(commonDict, ownerDict, opsDict, surfaceDict);
+const all = mergeDicts(commonDict, ownerDict, opsDict, surfaceDict, chatDict);
 const sourceDir = path.join(__dirname, '..', 'apps', 'web', 'src', 'v2');
 const sources = readdirSync(sourceDir).filter(f => f.endsWith('.ts') || f.endsWith('.js'))
   .map(f => ({ file: f, text: readFileSync(path.join(sourceDir, f), 'utf8') }));
@@ -47,7 +48,7 @@ test('v2 i18n: every literal key referenced by the interface exists in the dicti
 });
 
 test('v2 pages are nonce-bound under a strict CSP and carry no inline style attributes', () => {
-  for (const page of [renderOwnerPage(), renderStaffPage(), renderReviewPage(), renderConsumerV2('du-gate-demo', 'Campus', 'tok', [{ locale: 'bn', title: 't', caption: 'c', cta: 'x' }])]) {
+  for (const page of [renderAssistantPage(), renderStaffPage(), renderReviewPage(), renderConsumerV2('du-gate-demo', 'Campus', 'tok', [{ locale: 'bn', title: 't', caption: 'c', cta: 'x' }])]) {
     const nonce = /script-src 'nonce-([^']+)'/.exec(page.csp)?.[1];
     assert.ok(nonce);
     assert.match(page.csp, new RegExp(`style-src 'nonce-${nonce.replace(/[+/=]/g, c => '\\' + c)}'`));
@@ -87,12 +88,26 @@ test('v2 routes: legacy entries redirect, every surface renders with security he
   }
 });
 
-test('v2 owner navigation is permission-gated and the store manager reaches every operations area', () => {
-  const html = renderOwnerPage().html;
-  for (const id of ['today', 'tasks', 'metrics', 'approvals', 'content', 'campus', 'members', 'reviews', 'settings']) {
-    assert.match(html, new RegExp(`data-nav="${id}" data-permission="[a-z:_]+" hidden`), id);
-  }
+test('v2 assistant: the conversation is the main surface, with workspace pages beside it', () => {
+  const html = renderAssistantPage().html;
+  for (const id of ['threads', 'msgs', 'tool', 'chat-form', 'chat-text', 'chips', 'new-chat', 'ws-nav', 'workspace']) assert.match(html, new RegExp(`id="${id}"`), id);
+  assert.match(html, /O\.pages\.dashboard/, 'the dashboard page is shipped');
+  assert.match(html, /O\.pages\.team/, 'the store-management page is shipped');
+  assert.doesNotMatch(html, /id="mode-bar"/, 'no demo banner across the top');
+  assert.doesNotMatch(html, /csv-simple/, 'orders come from the till, not CSV uploads');
   assert.doesNotMatch(html, /coming soon/i);
+});
+
+test('v2 interface copy calls the engine "Agent" and never names the underlying model product', () => {
+  const leaks = Object.entries(all).filter(([, entry]) => entry.some(text => /codebuddy|deepseek|code ?body/i.test(text))).map(([key]) => key);
+  assert.deepEqual(leaks, []);
+});
+
+test('v2 i18n: every Agent process step and stage has a label in all three languages', async () => {
+  const { TASK_TRACE_KEYS, REPORT_TRACE_KEYS, TURN_TRACE_KEYS, TRACE_STAGES } = await import('../packages/domain/src/agent-trace');
+  for (const key of [...TURN_TRACE_KEYS, ...TASK_TRACE_KEYS, ...REPORT_TRACE_KEYS]) assert.ok(('trace.step.' + key) in all, key);
+  for (const stage of [...TRACE_STAGES.filter(s => s !== 'agent'), 'context', 'draft']) assert.ok(('trace.chain.' + stage) in all, 'chain ' + stage);
+  for (const stage of TRACE_STAGES) assert.ok(('trace.stage.' + stage) in all, stage);
 });
 
 test('v2 i18n: every dynamically composed key family is fully translated', () => {
@@ -109,7 +124,14 @@ test('v2 i18n: every dynamically composed key family is fully translated', () =>
     'set.format.': ['form', 'markdown', 'txt'], 'set.mode.': ['template', 'compatible', 'codebuddy'],
     'ov.miss.': ['orders_not_imported', 'source_watermark_not_confirmed', 'store_sources_incomplete'],
     'vc.kind.': ['human_review', 'manual_reply', 'safety_escalation'], 'set.rights.': ['approved', 'unknown', 'expired', 'rejected'], 'set.use.': ['organic_social', 'paid_ads', 'in_store'],
-    'task.need.': ['approved_product', 'price', 'brand_name', 'approved_brand_facts', 'approved_asset']
+    'task.need.': ['approved_product', 'price', 'brand_name', 'approved_brand_facts', 'approved_asset'],
+    'nav.ws.': ['chat', 'dashboard', 'tasks', 'members', 'reviews', 'settings', 'team'],
+    'chat.tool.': ['dashboard', 'analysis', 'tasks', 'members', 'reviews', 'settings', 'team'], 'dash.tab.': ['live', 'analysis', 'sim'],
+    'trace.decision.': ['none', 'brief', 'open_tool', 'create_task', 'revise_task'],
+    'trace.used.': ['store', 'brand', 'menu', 'business', 'today', 'trend', 'compare', 'products', 'orders', 'work', 'customers', 'campus', 'connections', 'thread'],
+    'sim.scenario.': ['weekday', 'weekend', 'exam_week', 'rainy', 'campus_event'], 'sim.backfill.': ['0', '1', '7', '14'],
+    'sim.status.': ['planning', 'running', 'stopped', 'failed'], 'data.kind.': ['push_api', 'simulator'], 'data.status.': ['active', 'revoked'],
+    'team.can.': ['chat', 'dashboard', 'drafts', 'approve', 'members', 'till', 'menu', 'team', 'settings', 'review']
   };
   const missing = Object.entries(families).flatMap(([prefix, values]) => values.map(v => prefix + v)).filter(key => !(key in all));
   assert.deepEqual(missing, []);
