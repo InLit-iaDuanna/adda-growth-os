@@ -8,7 +8,8 @@ import { surfaceBody, surfaceSession } from './surface-session';
 
 export const staffI18n = mergeDicts(commonDict, surfaceDict);
 
-/** Cashier H5 — the store's till. Tap products, settle: every checkout is an authoritative order (priced by the
+/** Cashier H5 — the store's till, on a phone (one column) or a counter terminal (wide: menu left, customer QR
+ * orders and the current order right). Tap products, settle: every checkout is an authoritative order (priced by the
  * server from approved prices) that flows straight into the dashboard and the Agent. Same-day refunds. Coupons and
  * event check-ins stay below; they never create revenue on their own. */
 export function renderStaffPage(): RenderedPage {
@@ -26,7 +27,7 @@ export function staffApp(K: any): void {
   O.demoEmail = 'cashier@demo.adda.local';
   const fld = (label: string, control: string) => `<label class="fld"><span>${esc(label)}</span>${control}</label>`;
 
-  const HEARTBEAT_MS = 60_000;
+  const HEARTBEAT_MS = 60_000, QUEUE_MS = 5_000;
   let cart: Record<string, number> = {};
   let reg: any = null;
 
@@ -38,13 +39,23 @@ export function staffApp(K: any): void {
 <button class="btn btn-primary pay-btn" type="button" data-action="till-pay" ${lines.length ? '' : 'disabled'}><span>${esc(t('till.pay'))}</span><b>${esc(K.money(total))}</b></button></div></div>`;
   }
 
+  /** Customer QR orders: pay at the counter (settle), then made → ready → collected. */
+  function queueHtml() {
+    if (!reg.ordering && !reg.queue?.length) return '';
+    const next: Record<string, [string, string]> = { pending: ['queue-settle', 'till.q.settle'], paid: ['queue-ready', 'till.q.ready'], ready: ['queue-done', 'till.q.done'] };
+    const rows = (reg.queue || []).map((o: any) => `<li class="q is-${esc(o.status)}"><div class="q-h"><b class="q-code">${esc(o.code)}</b><span class="pill ${o.status === 'pending' ? 'pill-run' : o.status === 'ready' ? 'pill-ok' : 'pill-idle'}">${esc(t('till.q.st.' + o.status))}</span><span class="q-t">${esc(K.when(o.createdAt, { hour: '2-digit', minute: '2-digit' }))}</span></div>
+<p class="q-items">${esc(o.items.map((i: any) => i.name + ' ×' + i.qty).join('，'))}</p>${o.pickupName || o.note || o.memberCode ? `<p class="q-meta">${[o.pickupName, o.memberCode && t('till.q.member', { code: o.memberCode }), o.note].filter(Boolean).map((x: string) => esc(x)).join(' · ')}</p>` : ''}
+<div class="q-a"><b>${esc(K.money(o.totalMinor))}</b>${o.status === 'pending' ? `<button class="btn btn-text btn-sm" type="button" data-action="queue-cancel" data-id="${esc(o.id)}">${esc(t('till.q.cancel'))}</button>` : ''}<button class="btn ${o.status === 'pending' ? 'btn-primary' : 'btn-ghost'} btn-sm" type="button" data-action="${next[o.status][0]}" data-id="${esc(o.id)}">${esc(t(next[o.status][1]))}</button></div></li>`).join('');
+    return `<section class="queue" id="queue"><p class="side-h">${esc(t('till.q.title'))}<span>${(reg.queue || []).filter((o: any) => o.status === 'pending').length || ''}</span></p>${rows ? `<ol>${rows}</ol>` : `<p class="muted q-empty">${esc(t('till.q.empty'))}</p>`}</section>`;
+  }
+
   function tillHtml() {
     const today = reg.today;
-    return `<section class="card till-top"><div class="today"><div><small>${esc(t('till.todayOrders'))}</small><b>${today.orders ?? 0}</b></div><div><small>${esc(t('till.todayRevenue'))}</small><b>${esc(today.revenueMinor === null ? '—' : K.money(today.revenueMinor))}</b></div></div></section>
-${reg.menu.length ? `<section class="menu-grid" aria-label="${esc(t('till.menu'))}">${reg.menu.map((m: any) => `<button type="button" class="item" data-action="cart-inc" data-id="${esc(m.id)}"><span>${esc(m.name)}</span><b>${esc(K.money(m.priceMinor))}</b>${cart[m.id] ? `<i>${cart[m.id]}</i>` : ''}</button>`).join('')}</section>${cartHtml()}`
-  : `<p class="notice">${esc(t('till.noMenu'))}</p>`}
-<div id="till-result"></div>
-<section class="card"><p class="card-title">${esc(t('till.recent'))}</p>${reg.recent.length ? reg.recent.map((o: any) => `<div class="row"><div><p class="row-title">${esc(o.items.map((i: any) => i.name + ' ×' + i.qty).join('，'))}</p><p class="row-meta"><span class="mono">${esc(o.externalOrderId)}</span><span>${esc(K.when(o.paidAt, { hour: '2-digit', minute: '2-digit' }))}</span></p></div><b>${esc(K.money(o.amountMinor))}</b>${o.refunded ? `<span class="pill pill-idle">${esc(t('till.refunded'))}</span>` : `<button class="btn btn-text btn-sm" type="button" data-action="till-refund" data-id="${esc(o.id)}">${esc(t('till.refund'))}</button>`}</div>`).join('') : `<p class="empty">${esc(t('till.noRecent'))}</p>`}</section>`;
+    const stats = `<div class="till-top"><div><small>${esc(t('till.todayOrders'))}</small><b>${today.orders ?? 0}</b></div><div><small>${esc(t('till.todayRevenue'))}</small><b>${esc(today.revenueMinor === null ? '—' : K.money(today.revenueMinor))}</b></div></div>`;
+    const menu = reg.menu.length ? `<section class="menu-grid" aria-label="${esc(t('till.menu'))}">${reg.menu.map((m: any) => `<button type="button" class="item" data-action="cart-inc" data-id="${esc(m.id)}"><span>${esc(m.name)}</span><b>${esc(K.money(m.priceMinor))}</b>${cart[m.id] ? `<i>${cart[m.id]}</i>` : ''}</button>`).join('')}</section>` : `<p class="notice">${esc(t('till.noMenu'))}</p>`;
+    const recent = `<section class="card recent"><p class="card-title">${esc(t('till.recent'))}</p>${reg.recent.length ? reg.recent.map((o: any) => `<div class="row"><div><p class="row-title">${esc(o.items.map((i: any) => i.name + ' ×' + i.qty).join('，'))}</p><p class="row-meta"><span class="mono">${esc(o.externalOrderId)}</span><span>${esc(K.when(o.paidAt, { hour: '2-digit', minute: '2-digit' }))}</span></p></div><b>${esc(K.money(o.amountMinor))}</b>${o.refunded ? `<span class="pill pill-idle">${esc(t('till.refunded'))}</span>` : `<button class="btn btn-text btn-sm" type="button" data-action="till-refund" data-id="${esc(o.id)}">${esc(t('till.refund'))}</button>`}</div>`).join('') : `<p class="empty">${esc(t('till.noRecent'))}</p>`}</section>`;
+    // Phone: one column. Counter terminal (wide screen): menu on the left, queue + current order on the right.
+    return `<div class="pos"><div class="pos-main">${stats}${menu}${recent}</div><aside class="pos-side">${queueHtml()}<section class="current"><p class="side-h">${esc(t('till.current'))}</p>${reg.menu.length ? cartHtml() : ''}<div id="till-result"></div></section></aside></div>`;
   }
 
   O.render = async (token: number) => {
@@ -61,7 +72,21 @@ ${open.length ? `<p class="card-title">${esc(t('st.checkin'))}</p><form id="chec
     // While the till is open it vouches that every sale is in, so today's figures count as complete.
     clearInterval(O.beat); O.beat = setInterval(() => { if (!document.hidden) void api('/api/pos/register/heartbeat', 'POST', { store_id: state.storeId }).catch(() => undefined); }, HEARTBEAT_MS);
     void api('/api/pos/register/heartbeat', 'POST', { store_id: state.storeId }).catch(() => undefined);
+    // Customer QR orders arrive on their own; refresh the queue without touching the order being rung up.
+    clearInterval(O.queueBeat); O.queueBeat = setInterval(() => {
+      if (document.hidden || !reg?.ordering) return;
+      void api(scoped('/api/pos/register')).then((r: any) => { const before = JSON.stringify(reg.queue); reg = r; if (JSON.stringify(r.queue) !== before) { const q = document.getElementById('queue'); if (q) q.outerHTML = queueHtml(); } }).catch(() => undefined);
+    }, QUEUE_MS);
   };
+  const queueStep = (step: string) => async (b: HTMLElement) => {
+    const r = await api('/api/pos/queue/' + encodeURIComponent(b.dataset.id!) + '/' + step, 'POST', { store_id: state.storeId });
+    reg = r.register; redraw();
+    if (step === 'settle') toast(t('till.q.settled'));
+  };
+  O.click['queue-settle'] = queueStep('settle');
+  O.click['queue-ready'] = queueStep('ready');
+  O.click['queue-done'] = queueStep('done');
+  O.click['queue-cancel'] = async (b: HTMLElement) => { if (confirm(t('till.q.cancelConfirm'))) await queueStep('cancel')(b); };
   const redraw = () => { const box = document.getElementById('till'); if (box && reg) box.innerHTML = tillHtml(); };
   O.click['cart-inc'] = (b: HTMLElement) => { cart[b.dataset.id!] = Math.min(99, (cart[b.dataset.id!] || 0) + 1); redraw(); };
   O.click['cart-dec'] = (b: HTMLElement) => { cart[b.dataset.id!] = Math.max(0, (cart[b.dataset.id!] || 0) - 1); redraw(); };

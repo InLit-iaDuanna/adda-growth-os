@@ -26,7 +26,7 @@ ${x.status === 'disabled' ? `<span class="pill pill-idle">${esc(t('team.disabled
 
   O.pages.team = async (token: number) => {
     O.title(t('nav.ws.team'));
-    const [team, data] = await Promise.all([api('/api/team'), api(scoped('/api/pos/connections')).catch(() => null)]);
+    const [team, data, audit] = await Promise.all([api('/api/team'), api(scoped('/api/pos/connections')).catch(() => null), api(scoped('/api/audit' + (O.auditFilter === 'agent' ? '?filter=agent' : ''))).catch(() => null)]);
     if (token !== O.epoch) return;
     const roles: string[] = team.roles;
     O.view(`<section class="card"><div class="card-head"><p class="card-title">${esc(t('team.staff', { n: team.items.length }))}</p></div><p class="muted">${esc(t('team.hint'))}</p>
@@ -36,6 +36,7 @@ ${team.items.map((x: any) => staffRow(x, roles)).join('')}</section>
 <p class="muted">${esc(t('team.passwordRule'))}</p><button class="btn btn-primary">${esc(t('team.addBtn'))}</button></form></section>
 <details class="card"><summary class="card-title">${esc(t('team.roles'))}</summary>${['OWNER', ...roles].map(r => `<div class="row"><div><p class="row-title">${esc(roleName(r))}</p><p class="caps">${can(r)}</p></div></div>`).join('')}</details>
 <section class="card"><p class="card-title">${esc(t('team.myPassword'))}</p><form id="team-me" class="fld-row"><label class="fld"><span>${esc(t('team.current'))}</span><input name="current_password" type="password" required autocomplete="current-password"></label><label class="fld"><span>${esc(t('team.new'))}</span><input name="new_password" type="password" required minlength="10" autocomplete="new-password"></label><div class="fld"><span>&nbsp;</span><button class="btn btn-ghost">${esc(t('team.change'))}</button></div></form></section>
+${audit ? O.auditHtml(audit.items, O.auditFilter || 'all') : ''}
 <h3 class="sub">${esc(t('team.tills'))}</h3>${data ? O.tillHtml(data) : ''}`);
   };
 

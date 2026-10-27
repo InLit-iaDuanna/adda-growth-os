@@ -101,7 +101,7 @@ test('chat: "hi" and a business question get answers from the Agent, with a shor
     const answer = view.messages.at(-1);
     assert.equal(answer.turn.status, 'done'); assert.equal(answer.turn.action, 'none'); assert.equal(answer.turn.engine, 'rules');
     assert.match(answer.text, /Agent/);
-    assert.deepEqual(keys(answer), ['input.message', 'agent.context', 'agent.think', 'check.reply', 'act.answer'], 'only the steps that ran');
+    assert.deepEqual(keys(answer), ['input.message', 'agent.context', 'agent.memory', 'agent.think', 'check.reply', 'act.answer'], 'only the steps that ran');
     assert.equal(answer.trace.find((s: any) => s.key === 'agent.think').detail.engine, 'rules', 'the offline engine is labelled as such');
     assert.equal(view.thread.taskId, null, 'a greeting never creates a task');
     assert.equal((f.app.repository.snapshot().workTasks || []).length, 0);
@@ -123,7 +123,7 @@ test('chat: an explicit request becomes a draft task in one pipeline; a revision
     let view = await f.thread(first.thread.id);
     const turn = view.messages.at(-1);
     assert.equal(turn.turn.action, 'create_task');
-    assert.deepEqual(keys(turn), ['input.message', 'agent.context', 'agent.think', 'check.reply', 'act.task']);
+    assert.deepEqual(keys(turn), ['input.message', 'agent.context', 'agent.memory', 'agent.think', 'check.reply', 'act.task']);
     const done = turn.task;
     assert.equal(done.status, 'ready', done.error);
     const taskKeys = done.trace.map((s: any) => s.key);

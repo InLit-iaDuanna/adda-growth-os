@@ -11,6 +11,7 @@ import { taskView } from '../../../packages/domain/src/work-tasks';
 import { DomainError, requireCondition } from '../../../packages/domain/src/validation';
 import { createDailyReport, publicControlTask, publicDailyReport } from '../../../packages/adapters/src/daily-report';
 import { createTaskInState, queueGenerationInState } from '../../../packages/adapters/src/task-state';
+import { cancelProposal, confirmProposal, failProposal, publicProposal, visibleProposal } from '../../../packages/domain/src/agent-proposals';
 
 interface ChatRouteContext { actor: ActorContext; csrfToken: string }
 const MAX_WAITING_TURNS = 3;
@@ -21,7 +22,7 @@ function validStore(state: DatabaseState, actor: ActorContext, id: unknown): str
   return id as string;
 }
 function visibleThread(state: DatabaseState, actor: ActorContext, id: string): ChatThread {
-  const thread = (state.chatThreads || []).find(t => t.id === id && t.tenantId === actor.tenantId && actor.storeIds.includes(t.storeId));
+  const thread = (state.chatThreads || []).find(t => t.id === id && t.tenantId === actor.tenantId && actor.storeIds.includes(t.storeId) && !t.deletedAt);
   requireCondition(thread, 'not_found', 404);
   return thread;
 }
@@ -38,7 +39,9 @@ function parseIntent(value: unknown): ChatIntent | null {
 function hydrate(state: DatabaseState, actor: ActorContext, thread: ChatThread, secret: string) {
   const messages = (state.chatMessages || []).filter(m => m.threadId === thread.id);
   return messages.map(({ requestKey: _key, ...raw }) => {
-    const m = raw.turn ? { ...raw, turn: { ...raw.turn, lease: null } } : raw;
+    const withTurn = raw.turn ? { ...raw, turn: { ...raw.turn, lease: null } } : raw;
+    const proposal = withTurn.ref?.proposalId && (state.agentProposals || []).find(p => p.id === withTurn.ref!.proposalId && p.tenantId === actor.tenantId);
+    const m = proposal ? { ...withTurn, proposal: publicProposal(proposal) } : withTurn;
     if ((m.kind === 'task' || m.kind === 'turn') && m.ref?.taskId) {
       const task = (state.workTasks || []).find(t => t.id === m.ref!.taskId && t.tenantId === actor.tenantId);
       if (!task) return m;
@@ -70,12 +73,21 @@ function workerStatus(state: DatabaseState, config: AppConfig) {
   return { heartbeatAt: state.workerHeartbeatAt, alive: Number.isFinite(at) && Date.now() - at < Math.max(30_000, config.workerHeartbeatSeconds * 3000) };
 }
 
+/** The turn that proposed the operations records the owner's decision as its last step. */
+function markDecision(state: DatabaseState, messageId: string, status: string, applied: number, now: string, error?: string) {
+  const m = (state.chatMessages || []).find(x => x.id === messageId);
+  if (!m?.trace) return;
+  const propose = m.trace.find(s => s.key === 'act.propose');
+  m.trace = setStep(m.trace, 'act.propose', 'done', propose?.detail, propose?.at);
+  m.trace = setStep(m.trace, 'act.confirm', status === 'confirmed' ? 'done' : status === 'cancelled' ? 'skip' : 'fail', error ? { error } : { decision: status, applied }, now);
+}
+
 const agentMessage = (thread: ChatThread, actor: ActorContext, fields: Partial<ChatMessage>): ChatMessage =>
   ({ id: randomUUID(), threadId: thread.id, tenantId: thread.tenantId, role: 'agent', kind: 'text', text: '', createdBy: actor.userId, createdAt: nowIso(), ...fields });
 
 export async function handleChatRoute(req: IncomingMessage, res: ServerResponse, url: URL, repository: JsonRepository, config: AppConfig, context: ChatRouteContext, readBody: () => Promise<Record<string, any>>): Promise<boolean> {
   const path = url.pathname, method = req.method || 'GET', actor = context.actor;
-  if (!path.startsWith('/api/assistant/threads') && path !== '/api/assistant/messages') return false;
+  if (!path.startsWith('/api/assistant/threads') && !path.startsWith('/api/assistant/proposals/') && path !== '/api/assistant/messages') return false;
   // The assistant is for roles that read store reports; cashiers only have the till (campaign:read) and stay out.
   requireCondition(hasPermission(actor, 'report:read'), 'chat_forbidden', 403);
   if (method !== 'GET') {
@@ -85,13 +97,55 @@ export async function handleChatRoute(req: IncomingMessage, res: ServerResponse,
 
   if (path === '/api/assistant/threads' && method === 'GET') {
     const state = repository.snapshot(), storeId = validStore(state, actor, url.searchParams.get('store_id') || actor.storeIds[0]);
-    const items = (state.chatThreads || []).filter(t => t.tenantId === actor.tenantId && t.storeId === storeId).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 100).map(t => threadSummary(state, t));
+    const items = (state.chatThreads || []).filter(t => t.tenantId === actor.tenantId && t.storeId === storeId && !t.deletedAt).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 100).map(t => threadSummary(state, t));
     reply(res, 200, { items }); return true;
   }
   const match = path.match(/^\/api\/assistant\/threads\/([^/]+)$/);
   if (match && method === 'GET') {
     const state = repository.snapshot(), thread = visibleThread(state, actor, decodeURIComponent(match[1]));
     reply(res, 200, { thread: threadSummary(state, thread), messages: hydrate(state, actor, thread, config.sessionSecret), worker: workerStatus(state, config) }); return true;
+  }
+  const manage = path.match(/^\/api\/assistant\/threads\/([^/]+)\/(rename|delete)$/);
+  if (manage && method === 'POST') {
+    const body = await readBody();
+    await repository.mutate(state => {
+      const thread = visibleThread(state, actor, decodeURIComponent(manage[1]));
+      // Your own conversations; the owner may tidy up any conversation at the store.
+      requireCondition(thread.createdBy === actor.userId || actor.role === 'OWNER', 'thread_forbidden', 403);
+      const now = nowIso();
+      if (manage[2] === 'rename') {
+        requireCondition(typeof body.title === 'string' && body.title.trim().length > 0 && body.title.trim().length <= 60, 'thread_title_invalid', 400);
+        thread.title = body.title.replace(/\s+/g, ' ').trim();
+      } else {
+        // Hidden, not erased: proposals decided in it and their audit events stay traceable.
+        requireCondition(!(state.chatMessages || []).some(m => m.threadId === thread.id && (m.turn?.status === 'queued' || m.turn?.status === 'running')), 'thread_busy', 409);
+        thread.deletedAt = now;
+        for (const p of (state.agentProposals || []).filter(p => p.threadId === thread.id && p.status === 'pending')) cancelProposal(state, actor, p, now);
+        state.auditEvents.push({ id: randomUUID(), tenantId: actor.tenantId, storeId: thread.storeId, actorUserId: actor.userId, action: 'chat.thread.deleted', resourceType: 'chat_thread', resourceId: thread.id, metadata: { title: thread.title }, createdAt: now });
+      }
+    });
+    reply(res, 200, { ok: true }); return true;
+  }
+  const decide = path.match(/^\/api\/assistant\/proposals\/([^/]+)\/(confirm|cancel)$/);
+  if (decide && method === 'POST') {
+    const body = await readBody(), id = decodeURIComponent(decide[1]);
+    try {
+      await repository.mutate(state => {
+        const p = visibleProposal(state, actor, id), now = nowIso();
+        if (decide[2] === 'cancel') cancelProposal(state, actor, p, now);
+        else confirmProposal(state, actor, p, body.expected_hash, now);
+        markDecision(state, p.messageId, p.status, p.results?.length || 0, now);
+      });
+    } catch (error) {
+      // A confirmation that can no longer apply closes the card with the reason instead of leaving it open.
+      const code = error instanceof DomainError ? error.code : 'proposal_failed';
+      if (decide[2] === 'confirm' && ['proposal_expired', 'proposal_stale', 'op_forbidden', 'member_code_taken', 'product_exists', 'product_not_found', 'price_unchanged', 'product_status_unchanged', 'ordering_unchanged', 'simulator_not_running', 'simulator_demo_only', 'simulator_menu_required'].includes(code)) {
+        await repository.mutate(state => { const p = visibleProposal(state, actor, id), now = nowIso(); failProposal(state, actor, p, code, now); markDecision(state, p.messageId, p.status, 0, now, code); });
+      }
+      throw error;
+    }
+    const state = repository.snapshot(), p = visibleProposal(state, actor, id);
+    reply(res, 200, { proposal: publicProposal(p) }); return true;
   }
   if (path !== '/api/assistant/messages' || method !== 'POST') throw new DomainError('not_found', 404);
 

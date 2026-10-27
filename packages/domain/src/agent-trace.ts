@@ -11,8 +11,8 @@ export type TraceStage = typeof TRACE_STAGES[number];
 
 /** Steps of one conversational turn: understand → read the store → think → (check) → act. */
 export const TURN_TRACE_KEYS = [
-  'input.message', 'agent.context', 'agent.think', 'check.reply',
-  'act.answer', 'act.brief', 'act.tool', 'act.task', 'act.revise', 'act.backfill'
+  'input.message', 'agent.context', 'agent.memory', 'agent.think', 'check.reply',
+  'act.memory', 'act.answer', 'act.brief', 'act.tool', 'act.task', 'act.revise', 'act.propose', 'act.confirm', 'act.backfill'
 ] as const;
 /** Steps a work task may record; only the ones that actually run are written. */
 export const TASK_TRACE_KEYS = [

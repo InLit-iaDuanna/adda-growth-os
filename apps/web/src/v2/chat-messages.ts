@@ -101,20 +101,52 @@ export function chatMessages(K: any): void {
       + `<p class="label">${esc(t('chat.brief.todo'))}</p>${todo ? `<ul class="bt">${todo}</ul>` : `<p class="muted">${esc(t('chat.brief.none'))}</p>`}</div>${map}`;
   }
 
-  /** An Agent turn: its pipeline, its own reply, and whatever it decided to do (brief, tool, draft). */
+  const OP_ICON: Record<string, string> = { 'member.create': '👤', 'product.create': '＋', 'product.price': '¥', 'product.status': '⇅', 'ordering.set': '▦', 'simulator.start': '▶', 'simulator.stop': '■' };
+  const money = (minor: unknown) => minor === null || minor === undefined ? '—' : K.money(Number(minor));
+  /** One operation, described from its own resolved arguments — exactly what will change. */
+  function opLine(op: any) {
+    const a = op.args || {};
+    let title = t('op.' + op.name), sub = '';
+    if (op.name === 'member.create') sub = t('op.d.member', { code: a.code }) + (a.name ? ' · ' + a.name : '') + ' · ' + t('op.d.noConsent');
+    if (op.name === 'product.create') { title = t('op.product.create.named', { name: a.product_name }); sub = money(a.price); }
+    if (op.name === 'product.price') { title = t('op.product.price.named', { name: a.product_name }); sub = `<del>${esc(money(a.old_price))}</del> → <b>${esc(money(a.price))}</b>`; }
+    if (op.name === 'product.status') { title = t(a.available ? 'op.product.list' : 'op.product.delist', { name: a.product_name }); sub = t(a.available ? 'op.d.listed' : 'op.d.delisted'); }
+    if (op.name === 'ordering.set') { title = t(a.enabled ? 'op.ordering.on' : 'op.ordering.off'); sub = a.note ? String(a.note) : t(a.enabled ? 'op.d.orderingOn' : 'op.d.orderingOff'); }
+    if (op.name === 'simulator.start') sub = [has('sim.scenario.' + a.scenario) ? t('sim.scenario.' + a.scenario) : a.scenario, a.speed ? '×' + a.speed : ''].filter(Boolean).join(' · ');
+    const safeSub = op.name === 'product.price' ? sub : esc(sub);
+    return `<li><span class="op-ic" aria-hidden="true">${esc(OP_ICON[op.name] || '•')}</span><div><b>${esc(title)}</b>${safeSub ? `<small>${safeSub}</small>` : ''}</div></li>`;
+  }
+  /** The card on which the owner confirms or cancels what the Agent proposed. */
+  function proposalCard(p: any, live: boolean) {
+    const ops = `<ul>${p.ops.map(opLine).join('')}</ul>`;
+    if (p.status === 'pending') {
+      const mins = Math.max(1, Math.round((Date.parse(p.expiresAt) - Date.now()) / 60000));
+      return `<div class="confirm is-pending" data-proposal="${esc(p.id)}"><p class="confirm-h"><span class="tag">${esc(t('op.needConfirm'))}</span><b>${esc(t('op.title', { n: p.ops.length }))}</b><span class="ttl">${esc(t('op.expires', { n: mins }))}</span></p>${ops}`
+        + `<div class="confirm-a"><span class="note">${esc(t('op.note'))}</span>${live ? `<button class="btn btn-ghost btn-sm" type="button" data-action="proposal-cancel" data-id="${esc(p.id)}">${esc(t('op.cancel'))}</button><button class="btn btn-primary btn-sm" type="button" data-action="proposal-confirm" data-id="${esc(p.id)}" data-hash="${esc(p.hash)}">${esc(t('op.confirm'))}</button>` : ''}</div></div>`;
+    }
+    const when = p.decidedAt ? K.when(p.decidedAt, { hour: '2-digit', minute: '2-digit' }) : '';
+    const result = p.status === 'confirmed' ? `<p class="confirm-r ok">✓ ${esc(t('op.done', { time: when }))}</p>`
+      : p.status === 'cancelled' ? `<p class="confirm-r">${esc(t('op.cancelled', { time: when }))}</p>`
+      : `<p class="confirm-r bad">${esc(t('op.failed', { reason: K.codeText(p.error || 'proposal_expired') }))}</p>`;
+    return `<div class="confirm is-${esc(p.status)}"><p class="confirm-h"><b>${esc(t('op.title', { n: p.ops.length }))}</b></p>${ops}${result}</div>`;
+  }
+
+  /** An Agent turn: one status line (expandable to its steps), its reply, then whatever it decided to do. */
   function turnMessage(m: any, live: boolean) {
     const turn = m.turn || {}, trace = m.trace || [];
-    const thinking = turn.status === 'queued' || turn.status === 'running';
-    const reply = m.text ? `<div class="say reply">${prose(m.text).replace(/\*\*([^*\n]{1,200})\*\*/g, '<strong>$1</strong>')}</div>` : thinking ? `<p class="say thinking"><span></span><span></span><span></span><em>${esc(t('chat.thinking'))}</em></p>` : '';
+    const reply = m.text ? `<div class="say reply">${prose(m.text).replace(/\*\*([^*\n]{1,200})\*\*/g, '<strong>$1</strong>')}</div>` : '';
     const unverified = turn.unverified?.length ? `<p class="unverified">${esc(t('chat.unverified', { list: turn.unverified.join(', ') }))}</p>` : '';
     if (turn.status === 'failed') {
-      return `${O.mapHtml(trace, { id: m.id })}<div class="notice notice-err">${esc(K.codeText(turn.error || 'agent_turn_failed'))}</div>${live ? `<div class="acts"><button class="btn btn-ghost" type="button" data-action="turn-retry" data-msg="${esc(m.id)}">${esc(t('chat.draft.retry'))}</button></div>` : ''}`;
+      return `${O.mapHtml(trace, { id: m.id, open: true })}<div class="notice notice-err">${esc(K.codeText(turn.error || 'agent_turn_failed'))}</div>${live ? `<div class="acts"><button class="btn btn-ghost btn-sm" type="button" data-action="turn-retry" data-msg="${esc(m.id)}">${esc(t('chat.draft.retry'))}</button></div>` : ''}`;
     }
     if (m.task || m.run) return taskMessage(m, live, trace, reply + unverified);
-    const map = O.mapHtml(trace, { id: m.id, foot: thinking ? [] : [[t('trace.foot.engine'), t(turn.engine === 'rules' ? 'trace.engine.rules' : 'trace.engine.agent')], [t('trace.foot.send'), t('trace.foot.off')]] });
-    const tool = m.ref?.tool ? `<p class="say"><button class="btn btn-ghost btn-sm" type="button" data-action="tool-open" data-tool="${esc(m.ref.tool)}">${esc(t('chat.toolOpen', { tool: t('chat.tool.' + m.ref.tool) }))}</button></p>` : '';
+    const done = turn.status === 'done';
+    const map = O.mapHtml(trace, { id: m.id, foot: done ? [[t('trace.foot.engine'), t(turn.engine === 'rules' ? 'trace.engine.rules' : 'trace.engine.agent')]] : [] });
+    const tool = m.ref?.tool && !document.body.classList.contains('ws-classic') ? `<p class="say"><button class="btn btn-ghost btn-sm" type="button" data-action="tool-open" data-tool="${esc(m.ref.tool)}">${esc(t('chat.toolOpen', { tool: t('chat.tool.' + m.ref.tool) }))}</button></p>` : '';
+    const rejected = turn.rejected?.length ? `<p class="rejected">${esc(t('op.rejected', { list: turn.rejected.map((r: any) => t('op.' + r.name) + '：' + K.codeText(r.error)).join('；') }))}</p>` : '';
+    const proposal = m.proposal ? proposalCard(m.proposal, true) : '';
     const brief = m.report ? briefMessage(m, true) : '';
-    return map + reply + unverified + tool + brief;
+    return map + reply + unverified + proposal + rejected + tool + brief;
   }
 
   /** `live` marks the latest generation of the thread's task — the only one with actions. */
@@ -129,5 +161,5 @@ export function chatMessages(K: any): void {
     return `<section class="msg agent${m.turn && ['queued', 'running'].includes(m.turn.status) ? ' is-thinking' : ''}" data-id="${esc(m.id)}" ${m.task ? `data-task="${esc(m.task.id)}"` : ''}>${who(true)}${body}</section>`;
   };
 
-  O.welcomeHtml = () => `<section class="welcome"><p class="who"><i aria-hidden="true"></i>${esc(t('chat.agent'))}</p><h2>${esc(t('chat.welcome'))}</h2><p>${esc(t('chat.welcomeSub'))}</p></section>`;
+  O.welcomeHtml = () => `<section class="welcome"><span class="mark" aria-hidden="true"></span><h2>${esc(t('chat.welcome'))}</h2><p>${esc(t('chat.welcomeSub'))}</p></section>`;
 }

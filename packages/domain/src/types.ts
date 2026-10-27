@@ -65,6 +65,8 @@ export interface Store {
   timezone: string;
   currency: string;
   orderSources?: string[];
+  /** Customer self-ordering by QR code; off until the owner turns it on. */
+  ordering?: { enabled: boolean; note: string | null; updatedAt: string; updatedBy: string };
   status: 'active' | 'inactive';
   createdAt: string;
 }
@@ -155,6 +157,9 @@ export interface DatabaseState {
   chatMessages?: import('./chat').ChatMessage[];
   posConnections?: import('./pos').PosConnection[];
   simulatorRuns?: import('./simulator').SimulatorRun[];
+  customerOrders?: import('./customer-orders').CustomerOrder[];
+  agentProposals?: import('./agent-proposals').AgentProposal[];
+  agentMemories?: import('./agent-memory').AgentMemory[];
   schemaVersion: number;
   initializedAt: string;
   tenants: Tenant[];

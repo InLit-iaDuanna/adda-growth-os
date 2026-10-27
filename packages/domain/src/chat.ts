@@ -8,8 +8,10 @@ import type { TraceStep } from './agent-trace';
 export const CHAT_TOOLS = ['dashboard', 'analysis', 'tasks', 'members', 'reviews', 'settings', 'team'] as const;
 export type ChatTool = typeof CHAT_TOOLS[number];
 
-export type AgentActionType = 'none' | 'brief' | 'open_tool' | 'create_task' | 'revise_task';
-export interface AgentAction { type: AgentActionType; tool?: ChatTool; kind?: 'copy' | 'plan' | 'analysis'; goal?: string; instruction?: string; languages?: Array<'zh-CN' | 'en' | 'bn'> }
+export type AgentActionType = 'none' | 'brief' | 'open_tool' | 'create_task' | 'revise_task' | 'operate';
+/** A store operation the Agent wants to run; it becomes a proposal the owner must confirm. */
+export interface AgentOpRequest { name: string; args: Record<string, unknown> }
+export interface AgentAction { type: AgentActionType; tool?: ChatTool; kind?: 'copy' | 'plan' | 'analysis'; goal?: string; instruction?: string; languages?: Array<'zh-CN' | 'en' | 'bn'>; ops?: AgentOpRequest[] }
 
 /** State of one Agent turn, kept on its agent message while the worker handles it. */
 export interface AgentTurnState {
@@ -22,6 +24,8 @@ export interface AgentTurnState {
   unverified: string[];
   /** Output languages the owner selected, used if the Agent creates a draft. */
   languages: Array<'zh-CN' | 'en' | 'bn'>;
+  /** Operations the Agent asked for that could not be proposed, with the reason. */
+  rejected?: Array<{ name: string; error: string }>;
 }
 
 export type ChatIntent = { type: 'brief' } | { type: 'tool'; tool: ChatTool } | { type: 'revise' } | { type: 'task' } | { type: 'chat' };
@@ -31,6 +35,8 @@ export interface ChatThread {
   /** The work task this conversation is iterating on, once one exists. */
   taskId: string | null;
   createdAt: string; updatedAt: string;
+  /** Deleted by its owner: hidden everywhere. Messages stay for the audit trail of decisions made in it. */
+  deletedAt?: string | null;
 }
 
 /** A finished generation this message showed, frozen when a newer generation replaces it. */
@@ -41,7 +47,7 @@ export interface ChatMessage {
   kind: 'text' | 'brief' | 'task' | 'tool' | 'turn';
   /** User text verbatim; for an Agent turn, the Agent's own reply. Fixed system lines use an i18n key + params. */
   text: string; key?: string; params?: Record<string, string | number>;
-  ref?: { taskId?: string; version?: number; reportId?: string; tool?: ChatTool };
+  ref?: { taskId?: string; version?: number; reportId?: string; tool?: ChatTool; proposalId?: string };
   snapshot?: ChatRunSnapshot;
   /** Steps this message's work went through (daily reports and Agent turns). */
   trace?: TraceStep[];
@@ -82,6 +88,25 @@ export function routeIntent(text: string, hasTask: boolean): ChatIntent {
   if ((QUESTION.test(value) || BUSINESS.test(value)) && !TASK_WORDS.test(value)) return { type: 'chat' };
   if (hasTask && REVISE_WORDS.test(value)) return { type: 'revise' };
   return TASK_WORDS.test(value) ? { type: 'task' } : { type: 'chat' };
+}
+
+const MEMBER_ADD = /(?:加入|录入|新增|添加|加|登记|办|开)(?:一个|一位|个|位)?(?:新)?会员[：:\s]*([A-Za-z0-9][A-Za-z0-9_-]{1,39})|\badd (?:a )?(?:new )?member[:\s]+([A-Za-z0-9][A-Za-z0-9_-]{1,39})/i;
+const PRICE_SET = /把?(.{1,30}?)(?:的)?(?:价格|价钱|售价)?(?:改成|改为|调到|调成|定为)\s*(\d{1,7}(?:\.\d{1,2})?)|\bset (?:the )?price of (.{1,40}?) to (\d{1,7}(?:\.\d{1,2})?)/i;
+const DELIST = /把?(.{1,30}?)(下架|上架|售罄|停售|恢复售卖)|\b(delist|list|unlist) (.{1,40})/i;
+const ORDERING = /(开启|打开|开通|关闭|关掉|停用)(?:顾客)?(?:扫码)?点单|\b(enable|disable|open|close) (?:customer |qr )?ordering/i;
+
+/** Offline rule engine for store operations ("录入会员 11223", "把奶茶价格改成 190", "开启扫码点单"). */
+export function routeOps(text: string): AgentOpRequest[] {
+  const v = text.trim(), ops: AgentOpRequest[] = [];
+  const member = v.match(MEMBER_ADD);
+  if (member) ops.push({ name: 'member.create', args: { code: member[1] || member[2] } });
+  const price = !member && v.match(PRICE_SET);
+  if (price) ops.push({ name: 'product.price', args: { product_name: (price[1] || price[3]).trim(), price: price[2] || price[4] } });
+  const status = !member && !price && v.match(DELIST);
+  if (status) ops.push({ name: 'product.status', args: { product_name: (status[1] || status[4]).trim(), available: /上架|恢复|^list$/i.test(status[2] || status[3]) } });
+  const ordering = v.match(ORDERING);
+  if (ordering) ops.push({ name: 'ordering.set', args: { enabled: /开启|打开|开通|enable|open/i.test(ordering[1] || ordering[2]) } });
+  return ops;
 }
 
 export function threadTitle(text: string): string {

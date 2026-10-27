@@ -1,22 +1,26 @@
-/** ADDA v2 design system. Values follow the approved v4 visual draft (adda-v2-preview.html):
- * deep forest-green ink instead of black, sunshine yellow reserved for priority and brand accents,
- * white surfaces on a pale green canvas, hairline borders, no decorative shadows. */
+/** ADDA v2 design system, in the manner of the Claude desktop app: warm paper surfaces, a quiet sidebar, soft
+ * rounded cards and composer, a serif for display type, and colour reserved for meaning — forest green for the
+ * store's own actions, clay for the Agent at work, amber for "needs your attention", red for failure. */
 export const v2Tokens = `
 :root{
-  --ink:#1a3320;--ink-2:#3d5c44;--ink-3:#6b8a70;--ink-4:#9db8a0;
-  --line:#dce9de;--canvas:#f0f6f1;--white:#fff;
-  --green:#0f4a1a;--green-m:#1a6628;--green-l:#e2f0e4;
-  --yellow:#c8a800;--yellow-b:#e8c000;--yellow-l:#fdf5cc;
-  --red:#a3341f;--red-l:#fbebe6;
-  --r:3px;
+  --ink:#1f1e1b;--ink-2:#3d3a33;--ink-3:#6f6b62;--ink-4:#a19c91;
+  --line:#e6e2d8;--line-2:#d8d3c6;--canvas:#f3f1ea;--paper:#faf9f5;--white:#fff;
+  --green:#1d5a3a;--green-m:#2f7a50;--green-l:#e5efe7;
+  --clay:#c2643f;--clay-l:#f6e6dc;
+  --yellow:#b88a00;--yellow-b:#e3b100;--yellow-l:#fbf1d2;
+  --red:#a3341f;--red-l:#f9e7e1;
+  --r:8px;--r-lg:14px;--r-xl:20px;
+  --shadow-1:0 1px 2px rgba(31,30,27,.05),0 0 0 1px rgba(31,30,27,.04);
+  --shadow-2:0 4px 18px rgba(31,30,27,.08),0 1px 3px rgba(31,30,27,.06);
   --font:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI","PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei","Noto Sans Bengali","Bangla Sangam MN","Kohinoor Bangla","Nirmala UI","Vrinda",sans-serif;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Songti SC","Noto Serif SC","Source Han Serif SC",Georgia,serif;
   --mono:"SF Mono","Cascadia Mono",ui-monospace,monospace;
 }`;
 
 export const v2Base = `
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 html{font-size:14px;-webkit-font-smoothing:antialiased}
-body{font-family:var(--font);background:var(--white);color:var(--ink);line-height:1.6}
+body{font-family:var(--font);background:var(--paper);color:var(--ink);line-height:1.6}
 [hidden]{display:none!important}
 a{color:inherit;text-decoration:none}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -27,7 +31,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:13px;font-weight:600;line-height:1;
   padding:9px 18px;border-radius:var(--r);border:1px solid transparent;cursor:pointer;transition:opacity .12s,border-color .12s;white-space:nowrap}
 .btn:hover{opacity:.85}.btn:disabled{opacity:.45;cursor:not-allowed}
-.btn-primary{background:var(--ink);color:var(--white)}
+.btn-primary{background:var(--ink);color:var(--white)}.btn-primary:hover{opacity:1;background:#000}
 .btn-green{background:var(--green);color:var(--white)}
 .btn-ghost{background:var(--white);color:var(--ink-2);border-color:var(--line)}.btn-ghost:hover{opacity:1;border-color:var(--ink)}
 .btn-text{background:none;border:0;padding:4px 0;color:var(--ink-3);font-weight:500}.btn-text:hover{color:var(--ink);opacity:1}
@@ -47,7 +51,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .check input{margin-top:3px;accent-color:var(--green);flex-shrink:0}
 
 /* surfaces */
-.card{background:var(--white);border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin-bottom:16px}
+.card{background:var(--white);border:1px solid var(--line);border-radius:var(--r-lg);padding:22px 24px;margin-bottom:16px;box-shadow:var(--shadow-1)}
 .card-title{font-size:13px;font-weight:700;margin-bottom:16px;letter-spacing:-.1px}
 .card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:16px}
 .label{font-size:10px;letter-spacing:1.8px;text-transform:uppercase;color:var(--ink-4);font-weight:600;margin-bottom:12px}
@@ -55,7 +59,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .mono{font-family:var(--mono);font-size:12px}
 
 /* status pills & badges */
-.pill{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;padding:3px 9px;border-radius:2px;white-space:nowrap;flex-shrink:0;align-self:flex-start}
+.pill{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;padding:3px 9px;border-radius:20px;white-space:nowrap;flex-shrink:0;align-self:flex-start}
 .pill-ok{background:var(--green-l);color:var(--green)}
 .pill-run{background:var(--yellow-l);color:#7a6000}
 .pill-fail{background:var(--red-l);color:var(--red)}
@@ -66,9 +70,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 .key{font-family:var(--mono);font-size:10px;font-weight:700;color:var(--green);background:var(--green-l);padding:2px 8px;border-radius:2px;white-space:nowrap;flex-shrink:0;align-self:flex-start;margin-top:3px}
 
 /* notices */
-.notice{background:var(--yellow-l);border-left:3px solid var(--yellow);padding:11px 15px;font-size:12px;color:#6a5200;border-radius:0 var(--r) var(--r) 0;margin-bottom:18px;line-height:1.6}
-.notice-ok{background:var(--green-l);border-left-color:var(--green);color:var(--green)}
-.notice-err{background:var(--red-l);border-left-color:var(--red);color:var(--red)}
+.notice{background:var(--yellow-l);border:1px solid #efdca0;padding:10px 14px;font-size:12.5px;color:#6a5200;border-radius:var(--r);margin-bottom:18px;line-height:1.6}
+.notice-ok{background:var(--green-l);border-color:#cfe2d4;color:var(--green)}
+.notice-err{background:var(--red-l);border-color:#f0cfc5;color:var(--red)}
 .notice:empty{display:none}
 .empty{padding:28px 0;font-size:13px;color:var(--ink-4)}
 .loading{padding:40px 0;font-size:13px;color:var(--ink-4)}
@@ -114,7 +118,7 @@ details>summary::before{content:'+ ';color:var(--ink-4)}details[open]>summary::b
 :lang(bn) h1,:lang(bn) h2,:lang(bn) h3,:lang(bn) .stat-v{letter-spacing:0}
 
 /* toast */
-.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:50;padding:11px 20px;border-radius:var(--r);background:var(--ink);color:var(--white);font-size:13px;max-width:calc(100% - 32px)}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:50;padding:11px 20px;border-radius:var(--r);box-shadow:var(--shadow-2);background:var(--ink);color:var(--white);font-size:13px;max-width:calc(100% - 32px)}
 .toast.err{background:var(--red)}
 
 /* demo / mode banner */

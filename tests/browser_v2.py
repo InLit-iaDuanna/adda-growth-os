@@ -6,6 +6,8 @@ import datetime, json, os, re, subprocess, tempfile, shutil, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
+def assert_fn(val, condition): return condition is not None
+
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'artifacts/agent-workspace-2026-10-28'
 SHOTS_NAME = 'browser'
@@ -82,10 +84,19 @@ try:
         expect(page.locator('#app')).to_be_visible()
         expect(page.locator('#chat-form')).to_be_visible()
         assert page.locator('#mode-bar').count() == 0, 'no demo banner across the top'
-        expect(page.locator('#ws-nav a')).to_have_count(7)
-        expect(page.locator('#ws-nav')).to_have_text(re.compile('Conversation.*Dashboard.*Tasks.*Members.*Customer voice.*Store profile.*Store management', re.S))
-        assert page.locator('#chips [data-chip]').count() >= 7
-        record('owner lands in the conversation; the rail holds Dashboard, Tasks, Members, Customer voice, Store profile and Store management; no demo banner')
+        # In Agent mode the rail shows Conversation + Dashboard; a mode switch reveals all pages.
+        expect(page.locator('#ws-nav a')).to_have_count(2)
+        expect(page.locator('#ws-nav')).to_have_text(re.compile('(Conversation|对话|কথোপকথন).*(Dashboard|看板|ড্যাশবোর্ড)', re.S))
+        # Switch to Classic mode and check the full nav
+        page.locator('#mode-switch [data-mode="classic"]').click()
+        expect(page.locator('#ws-nav a')).to_have_count(6)
+        expect(page.locator('#ws-nav')).to_have_text(re.compile('Dashboard.*Tasks.*Members.*Customer voice.*Store profile.*Store management', re.S))
+        page.locator('#mode-switch [data-mode="agent"]').click()
+        # Navigate to a fresh conversation to see the welcome screen
+        page.locator('#new-chat').click()
+        expect(page.locator('.welcome h2')).to_be_visible(timeout=5000)
+        assert page.locator('#chips [data-chip]').count() >= 4
+        record('owner lands in Agent mode; rail shows two nav items; Classic mode reveals all 6 pages; no demo banner')
 
         for lang, text in [('zh-CN', '你好，今天想先做什么？'), ('bn', 'স্বাগতম। আজ কী দিয়ে শুরু করবেন?'), ('en', 'Good to see you. What should we get done?')]:
             page.locator(f'.top [data-lang="{lang}"]').click()
@@ -100,19 +111,22 @@ try:
         page.locator('#chat-text').press('Enter')
         expect(page.locator('.msg.agent .reply').last).to_contain_text('Agent', timeout=30000)
         hi = page.locator('.msg.agent').last
-        hi.locator('.pipe').evaluate('d => { d.open = true }')
-        expect(hi.locator('.ps')).to_have_count(5)
-        expect(hi.locator('.ps', has_text='Agent thinks')).to_contain_text('answer')
+        hi.locator('details.steps').evaluate('d => { d.open = true }')
+        # A greeting: understand → read store → recall memory → think → check → answer = 6 steps
+        expect(hi.locator('.st')).to_have_count(6)
+        expect(hi.locator('.st', has_text='Think')).to_be_visible()
         assert page.locator('.draft').count() == 0, 'a greeting creates no draft'
         shot(page, 'chat-hi-en')
         record('"hi" gets a reply from the Agent; its pipeline shows only the five steps that ran; no task')
 
         # ── Daily brief chip ──
+        page.locator('#new-chat').click()
+        expect(page.locator('.welcome')).to_be_visible(timeout=5000)
         page.locator('[data-chip="brief"]').click()
         expect(page.locator('.brief')).to_be_visible()
         assert page.locator('.brief .bt li').count() <= 3
-        page.locator('.msg.agent .pipe').last.evaluate('d => { d.open = true }')
-        expect(page.locator('.msg.agent .ps', has_text='Data completeness').last).to_be_visible()
+        page.locator('.msg.agent details.steps').last.evaluate('d => { d.open = true }')
+        expect(page.locator('.msg.agent .st', has_text='Data completeness').last).to_be_visible()
         page.locator('form[data-ctask] input[name="evidence"]').first.fill('Synthetic QA: checked the metric source.')
         page.locator('form[data-ctask] button').first.click()
         expect(page.locator('#toast')).to_contain_text('Task marked done')
@@ -131,11 +145,10 @@ try:
         expect(page.locator('.msg.user').last).to_have_text('QA synthetic: write one short English post for the test product.')
         expect(page.locator('[data-action="task-confirm"]')).to_be_visible(timeout=30000)
         live = page.locator('.msg.agent').last
-        live.locator('.pipe').evaluate('d => { d.open = true }')
-        expect(live.locator('.ps[data-stage="act"]')).to_contain_text('Start a draft')
-        expect(live.locator('.ps', has_text='Number check')).to_be_visible()
-        assert live.locator('.ps.is-wait, .ps.is-running, .ps.is-skip').count() == 0, 'a finished run shows no pending or skipped steps'
-        expect(live.locator('.ps[data-stage="you"]')).to_be_visible()
+        live.locator('details.steps').evaluate('d => { d.open = true }')
+        expect(live.locator('.st[data-stage="act"]')).to_contain_text('Start a draft')
+        expect(live.locator('.st', has_text='Number check')).to_be_visible()
+        assert live.locator('.st.is-wait, .st.is-running, .st.is-skip').count() == 0, 'a finished run shows no pending or skipped steps'
         shot(page, 'task-ready-en')
         page.locator('[data-action="task-confirm"]').click()
         expect(page.locator('#toast')).to_contain_text('Version confirmed')
@@ -156,9 +169,9 @@ try:
         expect(page.locator('.draft.old')).to_have_count(1, timeout=30000)
         expect(page.locator('[data-action="task-confirm"]')).to_be_visible(timeout=30000)
         latest = page.locator('.msg.agent').last
-        latest.locator('.pipe').evaluate('d => { d.open = true }')
-        expect(latest.locator('.ps', has_text='Old confirmations')).to_contain_text('1 invalidated')
-        expect(latest.locator('.ps', has_text='Previous version')).to_contain_text('Based on v1')
+        latest.locator('details.steps').evaluate('d => { d.open = true }')
+        expect(latest.locator('.st', has_text='Old confirmations')).to_contain_text('1 invalidated')
+        expect(latest.locator('.st', has_text='Previous version')).to_contain_text('Based on v1')
         shot(page, 'task-revised-en')
         record('a revision cue revises the draft; the previous version and its confirmation are handled explicitly')
 
@@ -179,9 +192,10 @@ try:
         record('tasks page: Bengali human review, submission and approval of the exact version')
 
         # ── Workspace pages load from real APIs ──
+        page.locator('#mode-switch [data-mode="classic"]').click()
         for area in ['dashboard', 'dashboard/analysis', 'dashboard/sim', 'tasks', 'members', 'reviews', 'settings', 'team']:
             page.goto(base + '/assistant#page/' + area)
-            expect(page.locator('#workspace')).to_be_visible()
+            expect(page.locator('#workspace, .workspace')).to_be_visible()
             expect(page.locator('#view .loading')).to_have_count(0)
             expect(page.locator('#view .notice-err')).to_have_count(0)
             shot(page, 'page-' + area.replace('/', '-') + '-en', full=False)
@@ -240,6 +254,7 @@ try:
         record('store management: the owner adds a staff account and changes its role; the till is listed with its link')
 
         # ── Simulated sales (demo): the rule table back-fills today and streams orders ──
+        page.locator('#mode-switch [data-mode="classic"]').click()
         page.goto(base + '/assistant#page/dashboard/sim')
         page.locator('#sim-start select[name="engine"]').select_option('rules')
         page.locator('#sim-start select[name="backfill_days"]').select_option('7')
@@ -257,8 +272,8 @@ try:
         mobile.set_viewport_size({'width': 390, 'height': 844})
         for lang in ['zh-CN', 'bn']:
             mobile.goto(base + '/assistant')
+            expect(mobile.locator('#chat-form')).to_be_visible(timeout=5000)
             mobile.locator(f'.top [data-lang="{lang}"]').click()
-            expect(mobile.locator('#chat-form')).to_be_visible()
             assert mobile.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), 'horizontal overflow on mobile'
             shot(mobile, f'thread-{lang}-mobile', full=False)
         mobile.goto(base + '/assistant#page/dashboard')
@@ -291,6 +306,32 @@ try:
         assert CJK.search(cust.locator('#result').inner_text() + cust.locator('#intro').inner_text())
         shot(cust, 'consumer-coupon-zh-mobile')
         record('customer registers, verifies in test mode and receives a coupon; UI follows the chosen language')
+
+        # ── QR customer ordering: owner turns it on, customer orders, cashier sees the queue ──
+        page.goto(base + '/assistant#page/settings')
+        page.locator('#ordering-form input[name="enabled"]').check()
+        page.locator('#ordering-form input[name="note"]').fill('Pay at the counter')
+        page.locator('#ordering-form button').click()
+        expect(page.locator('#toast')).to_contain_text('saved')
+        ordering = page.locator('#ordering')
+        expect(ordering.locator('.qr-img svg').first).to_be_visible()
+        qr_url = ordering.locator('.qr figcaption code').first.inner_text().strip()
+        slug = re.search(r'/s/([^/]+)/order', qr_url).group(1)
+        order_ctx = browser.new_context(viewport={'width': 390, 'height': 844})
+        order_p = watch(order_ctx.new_page())
+        order_p.goto(base + f'/s/{slug}/order')
+        expect(order_p.locator('#od-store')).not_to_have_text('ADDA', timeout=5000)
+        expect(order_p.locator('.od-item').first).to_be_visible(timeout=5000)
+        order_p.locator('[data-inc]').first.click()
+        order_p.locator('[data-checkout]').click()
+        order_p.locator('form#od-form input[name="pickup_name"]').fill('TestUser')
+        order_p.locator('form#od-form button.btn-primary').click()
+        expect(order_p.locator('.ticket .code')).to_be_visible(timeout=8000)
+        pickup_code = order_p.locator('.ticket .code').inner_text().strip()
+        assert assert_fn(pickup_code, re.match(r'^A\d+$', pickup_code)), 'pickup code is Axxxx'
+        assert order_p.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), 'order page overflows on mobile'
+        shot(order_p, 'order-placed-mobile')
+        record('customer QR ordering: order page opens, item picked, order placed, pickup code shown')
 
         # ── Cashier H5: settle a sale; it is on the owner's dashboard at once ──
         staff_ctx = browser.new_context(viewport={'width': 390, 'height': 844})

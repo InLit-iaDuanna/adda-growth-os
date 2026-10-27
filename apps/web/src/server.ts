@@ -34,6 +34,9 @@ import { DomainError, timestampInput, requireTimeRange } from '../../../packages
 import { handleTaskRoute } from './task-routes';
 import { handleChatRoute } from './chat-routes';
 import { handleDataRoute, handlePosPush } from './data-routes';
+import { handleAgentRoute } from './agent-routes';
+import { handlePublicOrdering } from './ordering-routes';
+import { renderOrderPage } from './v2/order-page';
 import { handleTeamRoute } from './team-routes';
 import { createDailyReport, publicControlTask, publicDailyReport } from '../../../packages/adapters/src/daily-report';
 import { renderAssistantPage } from './v2/chat-page';
@@ -181,6 +184,12 @@ async function route(
     await repository.addTouchEvent({ tenantId: link.tenantId, storeId: link.storeId, sourceLinkId: link.id, eventType: 'view', sessionTokenHash: hashToken(`${token}:${req.headers['user-agent'] || ''}`, config.sessionSecret) });
     sendPage(res, 200, renderConsumerV2(store.slug, link.label, token, sourceTask ? taskState.contentRevisions.find(r => r.id === sourceTask.revisionId)?.packageData.variants || [] : []));
     return;
+  }
+  const orderPageMatch = pathname.match(/^\/s\/([^/]+)\/order$/);
+  if (orderPageMatch && method === 'GET') {
+    const store = repository.snapshot().stores.find(item => item.slug === decodeURIComponent(orderPageMatch[1]) && item.status === 'active');
+    if (!store) { notFound(res, requestId); return; }
+    sendPage(res, 200, renderOrderPage(store.slug)); return;
   }
   const consumerJoinMatch = pathname.match(/^\/s\/([^/]+)(?:\/join)?$/);
   if (consumerJoinMatch && method === 'GET') {
@@ -374,6 +383,7 @@ async function route(
 
   // Cash registers push with their own bearer token, not an operator session.
   if (await handlePosPush(req, res, parsed, repository, config, () => readJson(req))) return;
+  if (await handlePublicOrdering(req, res, parsed, repository, () => readJson(req))) return;
 
   if (pathname === '/api/me' && method === 'GET') {
     const context = await authenticate(req, repository, config);
@@ -409,6 +419,7 @@ async function route(
   if (await handleDataRoute(req, res, parsed, repository, config, context, () => readJson(req))) return;
   if (await handleTeamRoute(req, res, parsed, repository, context, () => readJson(req))) return;
   if (await handleChatRoute(req, res, parsed, repository, config, context, () => readJson(req))) return;
+  if (await handleAgentRoute(req, res, parsed, repository, context, () => readJson(req))) return;
   if (await handleTaskRoute(req, res, parsed, repository, config, context, () => readJson(req))) return;
 
   // ----- Customer voice and human case loop (G07) -----

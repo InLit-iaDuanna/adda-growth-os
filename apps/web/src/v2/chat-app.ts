@@ -12,12 +12,16 @@ export function chatApp(K: any): void {
     team: { page: 'team', permission: 'settings:manage' }
   };
   const PAGE_TOOL: Record<string, string> = { dashboard: 'dashboard', metrics: 'analysis', tasks: 'tasks', approvals: 'tasks', members: 'members', reviews: 'reviews', settings: 'settings', team: 'team' };
-  /** The rail: the conversation first (the main way in), then the workspace pages. */
-  const NAV: Array<{ id: string; permission: string }> = [
-    { id: 'chat', permission: 'report:read' }, { id: 'dashboard', permission: 'report:read' }, { id: 'tasks', permission: 'campaign:read' },
-    { id: 'members', permission: 'outreach:read' }, { id: 'reviews', permission: 'report:read' }, { id: 'settings', permission: 'brand:read' },
-    { id: 'team', permission: 'settings:manage' }
+  /** Classic mode: every page in the rail, the Agent in the right panel. */
+  const NAV: Array<{ id: string; permission: string; icon: string }> = [
+    { id: 'dashboard', permission: 'report:read', icon: '◔' }, { id: 'tasks', permission: 'campaign:read', icon: '☑' },
+    { id: 'members', permission: 'outreach:read', icon: '♙' }, { id: 'reviews', permission: 'report:read', icon: '❝' }, { id: 'settings', permission: 'brand:read', icon: '⚙' },
+    { id: 'team', permission: 'settings:manage', icon: '⌂' }
   ];
+  /** Agent mode: the conversation, and the dashboards beside it; everything else goes through the Agent. */
+  const AGENT_NAV: Array<{ id: string; permission: string; icon: string }> = [{ id: 'chat', permission: 'report:read', icon: '✦' }, { id: 'dashboard', permission: 'report:read', icon: '◔' }];
+  const classic = () => O.ws === 'classic';
+  const nav = () => classic() ? NAV : AGENT_NAV;
   /** Hashes that stay on the page side when followed from a page (module links such as `#content/<id>`). */
   const PAGE_IDS = new Set(['dashboard', 'tasks', 'approvals', 'content', 'members', 'reviews', 'settings', 'team', 'metrics', 'task', 'sim']);
   const CHIPS: Array<{ id: string; intent?: string; prefill?: string; permission: string }> = [
@@ -26,12 +30,15 @@ export function chatApp(K: any): void {
     ...['tasks', 'members', 'reviews'].map(id => ({ id, intent: 'tool:' + id, permission: TOOLS[id].permission }))
   ];
   O.epoch = 0; O.tasks = []; O.lastHash = ''; O.taskById = {}; O.mode = 'chat';
+  O.ws = K.storeGet('adda-ws-mode') === 'classic' ? 'classic' : 'agent';
   const autoOpened = new Set<string>();
-  const chat: Record<string, any> = { threadId: null, threads: [], messages: [], html: new Map<string, string>(), pollDelay: 1200, pollTimer: null, toolToken: 0 };
+  const chat: Record<string, any> = { threadId: null, threads: [], messages: [], html: new Map<string, string>(), pollDelay: 700, pollTimer: null, toolToken: 0 };
 
   /* ── hooks the reused workspace modules expect ── */
   O.view = (html: string) => { const v = document.getElementById('view'); if (v) v.innerHTML = html; };
   O.title = (text: string) => { const n = document.getElementById(O.mode === 'page' ? 'thread-title' : 'tool-title'); if (n) n.textContent = text; if (O.mode === 'page') document.title = text + ' · ADDA'; };
+  /** Where the conversation's title goes: the top bar in Agent mode, the panel header in Classic mode. */
+  const threadTitleEl = () => $(classic() ? 'convo-title' : 'thread-title');
   O.setCount = (id: string, n: number) => { const el = document.querySelector<HTMLElement>(`[data-count="${id}"]`); if (el) { el.textContent = String(n); el.hidden = !n; } };
   O.reloadProfile = async () => {
     const storeId = state.storeId, profile = await api(scoped('/api/assistant/store'));
@@ -42,9 +49,12 @@ export function chatApp(K: any): void {
 
   /* ── workspace navigation ── */
   function renderNav() {
-    $('ws-nav').innerHTML = NAV.filter(n => can(n.permission)).map(n => `<a href="${n.id === 'chat' ? '#' : '#page/' + n.id}" data-nav="${n.id}" ${O.mode === 'chat' && n.id === 'chat' || O.mode === 'page' && O.page === n.id ? 'aria-current="page"' : ''}><span>${esc(t('nav.ws.' + n.id))}</span>${n.id === 'tasks' ? '<span class="n" data-count="approvals" hidden></span>' : ''}</a>`).join('');
+    $('ws-nav').innerHTML = nav().filter(n => can(n.permission)).map(n => `<a href="${n.id === 'chat' ? '#' : '#page/' + n.id}" data-nav="${n.id}" ${O.mode === 'chat' && n.id === 'chat' || O.mode === 'page' && O.page === n.id ? 'aria-current="page"' : ''}><span class="ic" aria-hidden="true">${n.icon}</span><span>${esc(t('nav.ws.' + n.id))}</span>${n.id === 'tasks' ? '<span class="n" data-count="approvals" hidden></span>' : ''}</a>`).join('');
+    document.querySelectorAll<HTMLElement>('#mode-switch [data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === O.ws)));
+    $('thread-more').hidden = classic() || O.mode === 'page' || !chat.threadId;
   }
   function showChat() {
+    if (classic()) { if (O.mode !== 'page') location.hash = 'page/dashboard'; return; }
     if (O.mode === 'chat') return;
     O.mode = 'chat'; O.page = null; O.epoch += 1;
     O.timers.forEach((x: any) => clearTimeout(x)); O.timers = [];
@@ -55,8 +65,8 @@ export function chatApp(K: any): void {
   async function renderPage() {
     const [head, a, b] = location.hash.slice(1).split('/');
     const page = head === 'page' ? a : head, id = head === 'page' ? b : a;
-    const nav = NAV.find(n => n.id === page);
-    if (nav && !can(nav.permission)) { toast(t('err.forbidden'), true); location.hash = ''; return; }
+    const item = NAV.find(n => n.id === page);
+    if (item && !can(item.permission)) { toast(t('err.forbidden'), true); location.hash = ''; return; }
     if (O.mode !== 'page') { closeTool(false); }
     O.mode = 'page'; O.page = page === 'task' || page === 'content' || page === 'approvals' ? 'tasks' : page === 'metrics' ? 'dashboard' : page;
     document.body.classList.add('mode-page'); document.body.classList.remove('rail-open');
@@ -85,15 +95,29 @@ export function chatApp(K: any): void {
   async function routeHash() {
     const head = location.hash.slice(1).split('/')[0];
     if (head === 'page' || (O.mode === 'page' && PAGE_IDS.has(head))) { await renderPage(); return; }
+    // Classic mode always shows a page; tool links open the matching page instead of a card.
+    if (classic()) { const tool = head === 'tool' ? location.hash.slice(1).split('/')[1] : ''; location.hash = 'page/' + toolPage(tool); return; }
     showChat(); await renderTool();
+  }
+
+  /** The page a tool corresponds to, as a `#page/…` path. */
+  const toolPage = (tool: string) => tool === 'analysis' ? 'dashboard/analysis' : TOOLS[tool] ? TOOLS[tool].page : 'dashboard';
+  function applyMode() {
+    document.body.classList.toggle('ws-classic', classic());
+    document.body.classList.toggle('side-closed', classic() && K.storeGet('adda-side') === 'closed');
+    chat.html.clear(); $('msgs').innerHTML = '';
+    if (classic()) { if (O.mode !== 'page') location.hash = 'page/dashboard'; else { renderNav(); render(); } }
+    else if (O.mode === 'page' && O.page !== 'dashboard') { history.replaceState(null, '', location.pathname); O.lastHash = ''; showChat(); }
+    else { renderNav(); render(); }
   }
 
   /* ── thread list ── */
   async function loadThreads() {
     chat.threads = (await api(scoped('/api/assistant/threads'))).items;
     const today = new Date().toDateString();
-    const row = (x: any) => `<a href="#" data-thread="${esc(x.id)}" ${x.id === chat.threadId ? 'aria-current="page"' : ''}><span class="dot is-${esc(x.state)}"></span><span class="ttl">${esc(x.title || t('chat.untitled'))}</span></a>`;
+    const row = (x: any) => `<div class="th${x.id === chat.threadId ? ' is-current' : ''}" data-row="${esc(x.id)}"><a href="#" data-thread="${esc(x.id)}" ${x.id === chat.threadId ? 'aria-current="page"' : ''}><span class="dot is-${esc(x.state)}"></span><span class="ttl">${esc(x.title || t('chat.untitled'))}</span></a><button type="button" class="more" data-thread-menu="${esc(x.id)}" aria-haspopup="menu" aria-label="${esc(t('chat.threadMenu'))}">⋯</button></div>`;
     const groups = [[t('chat.today'), chat.threads.filter((x: any) => new Date(x.updatedAt).toDateString() === today)], [t('chat.earlier'), chat.threads.filter((x: any) => new Date(x.updatedAt).toDateString() !== today)]] as Array<[string, any[]]>;
+    ($('convo-history') as HTMLSelectElement).innerHTML = `<option value="">${esc(t('chat.historyPick'))}</option>` + chat.threads.slice(0, 30).map((x: any) => `<option value="${esc(x.id)}" ${x.id === chat.threadId ? 'selected' : ''}>${esc(x.title || t('chat.untitled'))}</option>`).join('');
     $('threads').innerHTML = chat.threads.length ? groups.filter(([, list]) => list.length).map(([label, list]) => `<h6>${esc(label)}</h6>${list.map(row).join('')}`).join('') : `<p class="faint">${esc(t('chat.empty'))}</p>`;
   }
 
@@ -107,8 +131,10 @@ export function chatApp(K: any): void {
   function render(scrollToEnd = false) {
     const box = $('msgs'), scroller = $('thread');
     const nearEnd = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120;
-    if (O.mode === 'page') return;
-    if (!chat.threadId) { box.innerHTML = O.welcomeHtml(); chat.html.clear(); $('thread-title').textContent = t('chat.new'); return; }
+    if (O.mode === 'page' && !classic()) return;
+    $('chips').hidden = !!chat.threadId;
+    $('thread-more').hidden = classic() || O.mode === 'page' || !chat.threadId;
+    if (!chat.threadId) { box.innerHTML = O.welcomeHtml(); chat.html.clear(); threadTitleEl().textContent = t('chat.new'); return; }
     const live = liveTaskMessageId();
     O.taskById = {};
     const seen = new Set<string>();
@@ -129,7 +155,7 @@ export function chatApp(K: any): void {
     box.querySelectorAll(":scope > [data-id]").forEach((n: Element) => { if (!seen.has((n as HTMLElement).dataset.id!)) { chat.html.delete((n as HTMLElement).dataset.id!); n.remove(); } });
     box.querySelector(':scope > .welcome')?.remove();
     const thread = chat.threads.find((x: any) => x.id === chat.threadId);
-    $('thread-title').textContent = thread?.title || t('chat.untitled');
+    threadTitleEl().textContent = thread?.title || t('chat.untitled');
     O.tickTimers();
     if (scrollToEnd || nearEnd) scroller.scrollTop = scroller.scrollHeight;
   }
@@ -149,16 +175,18 @@ export function chatApp(K: any): void {
     const last = chat.messages[chat.messages.length - 1];
     if (!last || last.kind !== 'turn' || last.turn?.status !== 'done' || !last.ref?.tool || autoOpened.has(last.id)) return;
     autoOpened.add(last.id);
-    if (Date.now() - Date.parse(last.createdAt) < 5 * 60_000 && O.mode === 'chat' && TOOLS[last.ref.tool] && can(TOOLS[last.ref.tool].permission)) location.hash = 'tool/' + last.ref.tool;
+    if (Date.now() - Date.parse(last.createdAt) >= 5 * 60_000 || !TOOLS[last.ref.tool] || !can(TOOLS[last.ref.tool].permission)) return;
+    if (classic()) location.hash = 'page/' + toolPage(last.ref.tool);
+    else if (O.mode === 'chat') location.hash = 'tool/' + last.ref.tool;
   }
   /** Polls only while a generation is queued or running; backs off on errors, never while editing. */
   function schedulePoll() {
     clearTimeout(chat.pollTimer);
     const active = chat.messages.some(busy);
-    if (!active) { chat.pollDelay = 1200; return; }
+    if (!active) { chat.pollDelay = 700; return; }
     chat.pollTimer = setTimeout(async () => {
       if (state.dirty) { schedulePoll(); return; }
-      try { await loadThread(); chat.pollDelay = 1200; const still = chat.messages.some(busy); if (!still) { void loadThreads(); refreshCounts(); } }
+      try { await loadThread(); chat.pollDelay = 700; const still = chat.messages.some(busy); if (!still) { void loadThreads(); refreshCounts(); } }
       catch { chat.pollDelay = Math.min(chat.pollDelay * 2, 10000); schedulePoll(); }
     }, chat.pollDelay);
   }
@@ -166,8 +194,8 @@ export function chatApp(K: any): void {
     if (state.dirty && !confirm(t('shell.discardLeave'))) return;
     state.dirty = false; chat.threadId = id; chat.messages = []; chat.html.clear(); $('msgs').innerHTML = '';
     K.storeSet('adda-thread:' + state.storeId, id || '');
-    closeTool(); showChat(); document.body.classList.remove('rail-open');
-    await loadThreads(); await loadThread(true);
+    closeTool(); if (!classic()) showChat(); document.body.classList.remove('rail-open');
+    await loadThreads(); await loadThread(true); renderNav();
     ($('chat-text') as HTMLTextAreaElement).focus({ preventScroll: true });
   }
 
@@ -210,6 +238,7 @@ export function chatApp(K: any): void {
   }
   function renderComposer() {
     const langs = outLanguages();
+    $('out').dataset.label = t('chat.outShort');
     $('out').innerHTML = ['zh-CN', 'en', 'bn'].map(l => `<button type="button" data-out="${l}" aria-pressed="${langs.includes(l)}" title="${esc(t('loc.' + l))}">${esc(t('loc.short.' + l))}</button>`).join('');
     $('chips').innerHTML = CHIPS.filter(c => can(c.permission)).map(c => `<button type="button" data-chip="${c.id}">${esc(t(c.prefill || c.id === 'brief' ? 'chat.chip.' + c.id : 'chat.tool.' + c.id))}${c.id === 'tasks' ? '<span class="n" data-count="approvals" hidden></span>' : ''}</button>`).join('');
   }
@@ -222,8 +251,9 @@ export function chatApp(K: any): void {
     if (isNew) { chat.html.clear(); $('msgs').innerHTML = ''; }
     render(true); schedulePoll(); void loadThreads();
     const tool = r.messages[r.messages.length - 1];
-    if (tool?.kind === 'tool' && tool.ref?.tool) { location.hash = 'tool/' + tool.ref.tool; }
-    else if (location.hash) closeTool();
+    if (tool?.kind === 'tool' && tool.ref?.tool) { location.hash = classic() ? 'page/' + toolPage(tool.ref.tool) : 'tool/' + tool.ref.tool; }
+    else if (location.hash && !classic()) closeTool();
+    renderNav();
   }
 
   /* ── session ── */
@@ -237,6 +267,7 @@ export function chatApp(K: any): void {
     if (!state.storeId) { $('signin-error').textContent = t('shell.noStore'); return; }
     $('signin').hidden = true; $('app').hidden = false;
     $('user-name').textContent = state.me.user.display_name; roleLabel();
+    $('user-avatar').textContent = (state.me.user.display_name || '?').trim().slice(0, 1).toUpperCase();
     const sel = $('store-switch') as HTMLSelectElement;
     sel.innerHTML = state.me.stores.map((s: any) => `<option value="${esc(s.id)}" ${s.id === state.storeId ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
     if (can('settings:manage')) O.settings = await api(scoped('/api/assistant/model')).catch(() => null);
@@ -248,6 +279,7 @@ export function chatApp(K: any): void {
     // Answers already given before this page load never re-open their tool.
     await loadThread(true);
     for (const m of chat.messages) autoOpened.add(m.id);
+    applyMode();
     if (location.hash) await routeHash();
   }
   async function signin() {
@@ -266,7 +298,59 @@ export function chatApp(K: any): void {
     msg.querySelectorAll<HTMLElement>('article.var').forEach(a => { a.hidden = a.dataset.loc !== b.dataset.loc; });
     chat.html.delete(msg.getAttribute('data-id')!);
   };
-  O.click['tool-open'] = (b: HTMLElement) => { location.hash = 'tool/' + b.dataset.tool; };
+  O.click['tool-open'] = (b: HTMLElement) => { location.hash = classic() ? 'page/' + toolPage(b.dataset.tool!) : 'tool/' + b.dataset.tool; };
+  /** The owner's decision on what the Agent proposed; the card re-renders from the server's answer. */
+  O.click['proposal-confirm'] = async (b: HTMLElement) => {
+    try { await api('/api/assistant/proposals/' + encodeURIComponent(b.dataset.id!) + '/confirm', 'POST', { expected_hash: b.dataset.hash }); toast(t('op.doneToast')); }
+    finally { await loadThread(); refreshCounts(); }
+  };
+  O.click['proposal-cancel'] = async (b: HTMLElement) => {
+    try { await api('/api/assistant/proposals/' + encodeURIComponent(b.dataset.id!) + '/cancel', 'POST', {}); }
+    finally { await loadThread(); }
+  };
+
+  /* ── conversation actions: rename and delete (the ⋯ menu) ── */
+  function closeMenu() { document.getElementById('thread-menu-pop')?.remove(); document.querySelectorAll('[aria-expanded="true"]').forEach(n => n.setAttribute('aria-expanded', 'false')); }
+  function openMenu(anchor: HTMLElement, id: string) {
+    closeMenu();
+    const menu = document.createElement('div');
+    menu.id = 'thread-menu-pop'; menu.className = 'menu'; menu.setAttribute('role', 'menu');
+    menu.innerHTML = `<button type="button" role="menuitem" data-menu="rename" data-id="${esc(id)}">${esc(t('chat.rename'))}</button><button type="button" role="menuitem" class="danger" data-menu="delete" data-id="${esc(id)}">${esc(t('chat.delete'))}</button>`;
+    document.body.append(menu);
+    const r = anchor.getBoundingClientRect();
+    menu.style.top = Math.min(window.innerHeight - menu.offsetHeight - 8, r.bottom + 4) + 'px';
+    menu.style.left = Math.max(8, Math.min(window.innerWidth - menu.offsetWidth - 8, r.right - menu.offsetWidth)) + 'px';
+    anchor.setAttribute('aria-expanded', 'true');
+    (menu.querySelector('button') as HTMLElement).focus();
+  }
+  function renameThread(id: string) {
+    const thread = chat.threads.find((x: any) => x.id === id);
+    const row = document.querySelector<HTMLElement>(`[data-row="${CSS.escape(id)}"]`);
+    const host = row && row.offsetParent ? row : null;
+    const input = document.createElement('input');
+    input.value = thread?.title || ''; input.maxLength = 60; input.setAttribute('aria-label', t('chat.rename'));
+    const target = host || threadTitleEl();
+    const original = target.innerHTML;
+    target.innerHTML = ''; target.append(input); input.focus(); input.select();
+    let done = false;
+    const finish = async (save: boolean) => {
+      if (done) return; done = true;
+      const title = input.value.trim();
+      if (save && title && title !== thread?.title) {
+        try { await api('/api/assistant/threads/' + encodeURIComponent(id) + '/rename', 'POST', { title }); }
+        catch (e: any) { toast(K.errorText(e), true); }
+      }
+      target.innerHTML = original; await loadThreads(); render();
+    };
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); void finish(true); } if (e.key === 'Escape') void finish(false); });
+    input.addEventListener('blur', () => void finish(true));
+  }
+  async function deleteThread(id: string) {
+    if (!confirm(t('chat.deleteConfirm'))) return;
+    await api('/api/assistant/threads/' + encodeURIComponent(id) + '/delete', 'POST', {});
+    toast(t('chat.deleted'));
+    if (id === chat.threadId) await openThread(null); else await loadThreads();
+  }
   O.click['turn-retry'] = async (b: HTMLElement) => {
     const i = chat.messages.findIndex((m: any) => m.id === b.dataset.msg);
     const asked = chat.messages.slice(0, i).reverse().find((m: any) => m.role === 'user');
@@ -299,14 +383,29 @@ export function chatApp(K: any): void {
   });
   document.addEventListener('click', event => {
     const target = event.target as HTMLElement;
+    const menuItem = target.closest<HTMLElement>('[data-menu]');
+    if (menuItem) { closeMenu(); const id = menuItem.dataset.id!; if (menuItem.dataset.menu === 'rename') renameThread(id); else void K.run(() => deleteThread(id), (e: any) => toast(K.errorText(e), true)); return; }
+    const more = target.closest<HTMLElement>('[data-thread-menu], #thread-more');
+    if (more) { event.preventDefault(); if (more.getAttribute('aria-expanded') === 'true') closeMenu(); else openMenu(more, more.dataset.threadMenu || chat.threadId); return; }
+    closeMenu();
+    const mode = target.closest<HTMLElement>('[data-mode]');
+    if (mode) {
+      if (mode.dataset.mode === O.ws) return;
+      if (state.dirty && !confirm(t('shell.discardLeave'))) return;
+      state.dirty = false; O.ws = mode.dataset.mode === 'classic' ? 'classic' : 'agent'; K.storeSet('adda-ws-mode', O.ws); applyMode(); return;
+    }
+    if (target.closest('#side-close')) { K.storeSet('adda-side', 'closed'); document.body.classList.add('side-closed'); return; }
+    if (target.closest('#side-open')) { K.storeSet('adda-side', 'open'); document.body.classList.remove('side-closed'); render(true); ($('chat-text') as HTMLTextAreaElement).focus(); return; }
+    if (target.closest('#convo-new')) { void openThread(null); return; }
     const thread = target.closest<HTMLElement>('[data-thread]');
     if (thread) { event.preventDefault(); void openThread(thread.dataset.thread!); return; }
     const navChat = target.closest<HTMLElement>('[data-nav="chat"], a.brand');
-    if (navChat) { event.preventDefault(); history.replaceState(null, '', location.pathname); O.lastHash = ''; closeTool(); showChat(); document.body.classList.remove('rail-open'); return; }
+    if (navChat) { event.preventDefault(); if (classic()) { location.hash = 'page/dashboard'; return; } history.replaceState(null, '', location.pathname); O.lastHash = ''; closeTool(); showChat(); document.body.classList.remove('rail-open'); return; }
     const ask = target.closest<HTMLElement>('[data-ask]');
     if (ask) {
-      // Questions from a page go to the Agent in a fresh conversation.
-      history.replaceState(null, '', location.pathname); O.lastHash = '';
+      // Questions from a page go to the Agent in a fresh conversation (in Classic mode, in the side panel).
+      if (classic()) { K.storeSet('adda-side', 'open'); document.body.classList.remove('side-closed'); }
+      else { history.replaceState(null, '', location.pathname); O.lastHash = ''; }
       void openThread(null).then(() => K.run(() => send(ask.dataset.ask!)));
       return;
     }
@@ -338,6 +437,7 @@ export function chatApp(K: any): void {
     if (input.dataset.fill && input.files?.[0]) { void input.files[0].text().then(text => { ($(input.dataset.fill!) as HTMLTextAreaElement).value = text; state.dirty = true; }).catch(() => K.toast(t('err.generic'), true)); return; }
     if (input.dataset.partner) void O.change.partner(input);
     if (input.dataset.roleOf) void O.change.teamRole(input);
+    if (input.id === 'convo-history' && input.value) void openThread(input.value);
   });
   document.addEventListener('input', event => {
     const el = event.target as HTMLElement;
@@ -347,7 +447,12 @@ export function chatApp(K: any): void {
   $('chat-text').addEventListener('keydown', (e: KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ($('chat-form') as HTMLFormElement).requestSubmit(); }
   });
-  $('new-chat').addEventListener('click', () => { void openThread(null); });
+  $('new-chat').addEventListener('click', () => {
+    // In Classic mode a new conversation opens in the panel; the page stays.
+    if (classic()) { K.storeSet('adda-side', 'open'); document.body.classList.remove('side-closed'); }
+    void openThread(null);
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
   $('rail-toggle').addEventListener('click', () => document.body.classList.toggle('rail-open'));
   $('store-switch').addEventListener('change', () => {
     const sel = $('store-switch') as HTMLSelectElement;

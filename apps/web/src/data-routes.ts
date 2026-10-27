@@ -10,8 +10,10 @@ import type { ActorContext, DatabaseState } from '../../../packages/domain/src/t
 import { storeDashboard } from '../../../packages/domain/src/dashboard';
 import { calculateMetrics } from '../../../packages/domain/src/metric-service';
 import { connectionForToken, ingestPosOrder, ingestPosRefund, newPosToken, posTokenHash, publicConnection, touchConnection, type PosConnection } from '../../../packages/domain/src/pos';
-import { SIM_BACKFILL_DAYS, SIM_DURATIONS_MIN, SIM_SCENARIOS, SIM_SPEEDS, simulationMenu, type SimulatorRun } from '../../../packages/domain/src/simulator';
+import { SIM_BACKFILL_DAYS, SIM_DURATIONS_MIN, SIM_SCENARIOS, SIM_SPEEDS, simulationMenu } from '../../../packages/domain/src/simulator';
 import { DomainError, requireCondition } from '../../../packages/domain/src/validation';
+import { resolveOp, runOp } from '../../../packages/domain/src/store-ops';
+import { expireStale, tillQueue } from '../../../packages/domain/src/customer-orders';
 
 interface RouteContext { actor: ActorContext; csrfToken: string }
 const reply = (res: ServerResponse, status: number, data: unknown) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(data)); };
@@ -19,7 +21,6 @@ const MAX_PUSH_ORDERS = 500;
 /** Per connection (push) or per cashier (till), per minute — counted in orders, not requests. */
 const PUSH_ORDERS_PER_MINUTE = 600;
 const CHECKOUTS_PER_MINUTE = 30;
-const SIMULATOR_SOURCE = 'pos_simulator';
 
 function validStore(state: DatabaseState, actor: ActorContext, id: unknown): string {
   requireCondition(typeof id === 'string' && actor.storeIds.includes(id) && state.stores.some(s => s.id === id && s.tenantId === actor.tenantId && s.status === 'active'), 'not_found', 404);
@@ -28,7 +29,7 @@ function validStore(state: DatabaseState, actor: ActorContext, id: unknown): str
 
 /** Fixed one-minute windows, so a misbehaving register or till cannot flood the file store. */
 const windows = new Map<string, { start: number; count: number }>();
-function allow(key: string, weight: number, limit: number): boolean {
+export function allow(key: string, weight: number, limit: number): boolean {
   const now = Date.now(), w = windows.get(key);
   if (!w || now - w.start > 60_000) { windows.set(key, { start: now, count: weight }); return weight <= limit; }
   w.count += weight;
@@ -101,14 +102,17 @@ function registerView(state: DatabaseState, actor: ActorContext, storeId: string
     recent: mine.map(o => ({ ...o, refunded: refunded.has(o.externalOrderId) })),
     // Cashiers type the member's code; only roles that may read members get a pick list.
     members: hasPermission(actor, 'outreach:read') ? state.members.filter(m => m.tenantId === actor.tenantId && m.storeId === storeId).slice(-200).map(m => ({ id: m.id, label: m.displayName || m.externalMemberId })) : null,
-    canRefundAll: hasPermission(actor, 'campaign:create')
+    canRefundAll: hasPermission(actor, 'campaign:create'),
+    // Customer QR orders waiting to be paid, being made, or ready for pickup.
+    ordering: !!state.stores.find(s => s.id === storeId)?.ordering?.enabled,
+    queue: tillQueue(state, storeId, new Date().toISOString())
   };
 }
 
 /** Cashier H5: menu, checkout and refunds. Prices come from approved price versions, never from the client. */
 async function handleRegister(req: IncomingMessage, res: ServerResponse, url: URL, repository: JsonRepository, actor: ActorContext, readBody: () => Promise<Record<string, any>>): Promise<boolean> {
   const path = url.pathname, method = req.method || 'GET';
-  if (!path.startsWith('/api/pos/register') && path !== '/api/pos/checkout') return false;
+  if (!path.startsWith('/api/pos/register') && !path.startsWith('/api/pos/queue/') && path !== '/api/pos/checkout') return false;
   requireCondition(hasPermission(actor, 'pos:checkout'), 'forbidden', 403);
   if (path === '/api/pos/register' && method === 'GET') {
     const state = repository.snapshot();
@@ -146,6 +150,34 @@ async function handleRegister(req: IncomingMessage, res: ServerResponse, url: UR
     });
     const state = repository.snapshot();
     reply(res, result.created ? 201 : 200, { ...result, register: registerView(state, actor, validStore(state, actor, body.store_id)) }); return true;
+  }
+  const queued = path.match(/^\/api\/pos\/queue\/([^/]+)\/(settle|ready|done|cancel)$/);
+  if (queued) {
+    await repository.mutate(state => {
+      const storeId = validStore(state, actor, body.store_id), now = nowIso();
+      expireStale(state, storeId, now);
+      const o = (state.customerOrders || []).find(x => x.id === decodeURIComponent(queued[1]) && x.storeId === storeId && x.tenantId === actor.tenantId);
+      requireCondition(o, 'not_found', 404);
+      const step = queued[2];
+      const from = { settle: 'pending', ready: 'paid', done: 'ready', cancel: 'pending' }[step];
+      requireCondition(o.status === from, 'customer_order_state', 409);
+      if (step === 'settle') {
+        // Payment taken at the counter: now, and only now, it becomes an order — through the till's own path.
+        const c = registerConnection(state, actor, storeId, now);
+        const member = o.memberCode ? state.members.find(m => m.tenantId === actor.tenantId && m.storeId === storeId && m.externalMemberId.toLowerCase() === o.memberCode!.toLowerCase()) : undefined;
+        const externalOrderId = `C-${o.storeDate.replace(/-/g, '')}-${o.code}`;
+        const { order } = ingestPosOrder(state, c, { external_order_id: externalOrderId, paid_at: now, amount_minor: o.totalMinor, items: o.items.map(i => ({ product_id: i.productId, name: i.name, qty: i.qty, unit_minor: i.unitMinor })), member_id: member?.id ?? null }, now);
+        touchConnection(state, c, now, now);
+        Object.assign(o, { status: 'paid', orderId: order.id, externalOrderId, settledBy: actor.userId, settledAt: now });
+        state.auditEvents.push({ id: randomUUID(), tenantId: actor.tenantId, storeId, actorUserId: actor.userId, action: 'pos.checkout', resourceType: 'order', resourceId: order.id, metadata: { amount_minor: order.amountPaidMinor, customer_order: o.code }, createdAt: now });
+      } else {
+        o.status = step === 'ready' ? 'ready' : step === 'done' ? 'done' : 'cancelled';
+        if (step === 'cancel') state.auditEvents.push({ id: randomUUID(), tenantId: actor.tenantId, storeId, actorUserId: actor.userId, action: 'customer_order.cancelled', resourceType: 'customer_order', resourceId: o.id, metadata: { customer_order: o.code }, createdAt: now });
+      }
+      o.updatedAt = now;
+    });
+    const state = repository.snapshot();
+    reply(res, 200, { register: registerView(state, actor, validStore(state, actor, body.store_id)) }); return true;
   }
   if (path === '/api/pos/register/heartbeat') {
     await repository.mutate(state => { const storeId = validStore(state, actor, body.store_id), now = nowIso(); touchConnection(state, registerConnection(state, actor, storeId, now), now, now); });
@@ -226,34 +258,15 @@ export async function handleDataRoute(req: IncomingMessage, res: ServerResponse,
     });
     reply(res, 200, { connection: result }); return true;
   }
-  if (path === '/api/simulator/start' && method === 'POST') {
-    const scenario = SIM_SCENARIOS.includes(body.scenario) ? body.scenario : 'weekday';
-    const speed = SIM_SPEEDS.includes(body.speed) ? body.speed : 1;
-    const backfillDays = SIM_BACKFILL_DAYS.includes(body.backfill_days) ? body.backfill_days : 0;
-    const durationMin = SIM_DURATIONS_MIN.includes(body.duration_min) ? body.duration_min : 120;
-    const engine = body.engine === 'rules' || config.aiProvider !== 'codebuddy_cli' ? 'rules' : 'agent';
+  if ((path === '/api/simulator/start' || path === '/api/simulator/stop') && method === 'POST') {
+    const start = path.endsWith('start');
     const run = await repository.mutate(state => {
       const storeId = validStore(state, actor, body.store_id);
-      const tenant = state.tenants.find(t => t.id === actor.tenantId);
-      // Simulated sales are for demo and test tenants only; a production store never receives synthetic orders.
-      requireCondition(tenant?.mode === 'demo' || tenant?.mode === 'test', 'simulator_demo_only', 403);
-      requireCondition(simulationMenu(state, actor.tenantId, storeId).length > 0, 'simulator_menu_required', 409);
-      state.posConnections ??= []; state.simulatorRuns ??= [];
-      const now = nowIso();
-      for (const r of state.simulatorRuns.filter(r => r.storeId === storeId && ['planning', 'running'].includes(r.status))) { r.status = 'stopped'; r.updatedAt = now; }
-      let c = state.posConnections.find(x => x.storeId === storeId && x.kind === 'simulator' && x.status === 'active');
-      if (!c) { c = { id: randomUUID(), tenantId: actor.tenantId, storeId, name: '模拟收银机 · Simulator', kind: 'simulator', source: SIMULATOR_SOURCE, tokenHash: null, tokenHint: null, status: 'active', lastSeenAt: null, orderCount: 0, createdBy: actor.userId, createdAt: now, updatedAt: now }; state.posConnections.push(c); }
-      const r: SimulatorRun = { id: randomUUID(), tenantId: actor.tenantId, storeId, connectionId: c.id, scenario, speed, backfillDays, durationMin, status: 'planning', plan: null, engine, trace: [], lease: null, deadline: null, startedAt: now, lastTickAt: null, stopAt: null, seq: 0, ordersCreated: 0, revenueMinor: 0, refunds: 0, error: null, createdBy: actor.userId, createdAt: now, updatedAt: now };
-      state.simulatorRuns.push(r);
-      return r;
-    });
-    reply(res, 202, { run: (({ lease: _l, ...r }) => r)(run) }); return true;
-  }
-  if (path === '/api/simulator/stop' && method === 'POST') {
-    await repository.mutate(state => {
-      const storeId = validStore(state, actor, body.store_id), now = nowIso();
-      for (const r of (state.simulatorRuns || []).filter(r => r.tenantId === actor.tenantId && r.storeId === storeId && ['planning', 'running'].includes(r.status))) { r.status = 'stopped'; r.updatedAt = now; }
-    });
+      const op = resolveOp(state, actor, storeId, start ? 'simulator.start' : 'simulator.stop', { ...body, engine: body.engine === 'rules' || config.aiProvider !== 'codebuddy_cli' ? 'rules' : 'agent' });
+      const result = runOp(state, actor, storeId, op, { via: 'manual' }, nowIso());
+      return start ? state.simulatorRuns!.find(r => r.id === result.run_id)! : null;
+    }).catch(error => { if (!start && error instanceof DomainError && error.code === 'simulator_not_running') return null; throw error; });
+    if (run) { reply(res, 202, { run: (({ lease: _l, ...r }) => r)(run) }); return true; }
     const state = repository.snapshot();
     reply(res, 200, connectionsView(state, actor, validStore(state, actor, body.store_id), config)); return true;
   }
