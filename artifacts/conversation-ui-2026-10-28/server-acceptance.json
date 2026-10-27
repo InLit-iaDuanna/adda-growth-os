@@ -1,0 +1,118 @@
+{
+  "login": 200,
+  "connection_test": {
+    "status": 200,
+    "json": {
+      "ok": true,
+      "model": "agent",
+      "scope": "connection_only"
+    }
+  },
+  "first_message": 201,
+  "run1": {
+    "seconds": 21,
+    "timeline": [
+      "queued|guard.queue",
+      "running|agent.draft",
+      "ready|"
+    ],
+    "worker": {
+      "heartbeatAt": "2026-10-27T18:20:43.960Z",
+      "alive": true
+    },
+    "status": "ready",
+    "error": null,
+    "provider": "codebuddy:deepseek-v4.1-flash",
+    "version": 2,
+    "steps": "input.request:done input.intent:done guard.queue:done guard.permission:done facts.brand:need facts.products:need facts.metrics:skip facts.previous:skip agent.skeleton:done agent.draft:done(19s) check.schema:done check.numbers:done check.offers:done check.languages:need commit.consistency:done commit.version:done commit.stale:skip you.confirm:you",
+    "variants": [
+      {
+        "locale": "zh-CN",
+        "review": "draft",
+        "title": "本周下午茶｜和朋友一起，把杯子碰响",
+        "caption": "下午的课间空档，喊上朋友一起走几步，找张桌子坐下来，慢慢喝完这一杯。不用赶时间，也不用想下一节课。店里见。（品牌与产品名称待批准后填入：{{brand_name}} / {{product_name}}；供应与营业时间以门店当日公示为准。）",
+        "cta": "约上朋友，本周店里见。"
+      },
+      {
+        "locale": "en",
+        "review": "draft",
+        "title": "This week's afternoon tea — bring a friend",
+        "caption": "Between classes, step out with a friend, find a table, and take your time over one cup. No rush, no next-slide stress. See you in store. (Brand and product names to be added once approved: {{brand_name}} / {{product_name}}. Availability and store hours follow the store's notice.)",
+        "cta": "Bring a friend and drop by this week."
+      },
+      {
+        "locale": "bn",
+        "review": "needs_local_review",
+        "title": "এই সপ্তাহের বিকেলের চা — বন্ধুকে সঙ্গে নিয়ে আসুন",
+        "caption": "ক্লাসের ফাঁকে বন্ধুকে সঙ্গে নিয়ে একটু বেরিয়ে পড়ুন, একটা টেবিল নিন, আর ধীরে ধীরে এক কাপ চা উপভোগ করুন। তাড়াহুড়ো নেই। দোকানে দেখা হবে। (ব্র্যান্ড ও পণ্যের নাম অনুমোদনের পরে যোগ করা হবে: {{brand_name}} / {{product_name}}। উপলব্ধতা ও দোকানের সময়সূচি দোকানের নোটিশ অনুযায়ী।)",
+        "cta": "বন্ধুকে সঙ্গে নিয়ে এই সপ্তাহে চলে আসুন।"
+      }
+    ],
+    "needs_input": [
+      "brand_name",
+      "approved_product",
+      "approved_brand_facts"
+    ]
+  },
+  "revise_message": 201,
+  "run2": {
+    "seconds": 21,
+    "timeline": [
+      "queued|guard.queue",
+      "running|agent.draft",
+      "ready|"
+    ],
+    "status": "ready",
+    "error": null,
+    "provider": "codebuddy:deepseek-v4.1-flash",
+    "version": 3,
+    "steps": "input.request:done input.intent:done guard.queue:done guard.permission:done facts.brand:need facts.products:need facts.metrics:skip facts.previous:done agent.skeleton:done agent.draft:done(16s) check.schema:done check.numbers:done check.offers:done check.languages:need commit.consistency:done commit.version:done commit.stale:done you.confirm:you",
+    "variants": [
+      {
+        "locale": "zh-CN",
+        "review": "draft",
+        "title": "考试周，和朋友来一杯",
+        "caption": "考试周别一直坐着。约上朋友，来店里喝一杯，歇一会儿。（品牌与产品名称待批准后填入：{{brand_name}} / {{product_name}}；供应与营业时间以门店当日公示为准。）",
+        "cta": "约上朋友，这周店里见。"
+      },
+      {
+        "locale": "en",
+        "review": "draft",
+        "title": "Exam week: one cup with a friend",
+        "caption": "Exam week? Step out with a friend and take one slow cup. See you in store. (Brand and product names to be added once approved: {{brand_name}} / {{product_name}}. Availability and store hours follow the store's notice.)",
+        "cta": "Bring a friend this week."
+      },
+      {
+        "locale": "bn",
+        "review": "needs_local_review",
+        "title": "পরীক্ষার সপ্তাহে বন্ধুর সঙ্গে এক কাপ",
+        "caption": "পরীক্ষার সপ্তাহে একটু বসে পড়ুন — বন্ধুকে সঙ্গে নিয়ে দোকানে এক কাপ চা। দোকানে দেখা হবে। (ব্র্যান্ড ও পণ্যের নাম অনুমোদনের পরে যোগ করা হবে: {{brand_name}} / {{product_name}}। উপলব্ধতা ও দোকানের সময়সূচি দোকানের নোটিশ অনুযায়ী।)",
+        "cta": "এই সপ্তাহে বন্ধুকে সঙ্গে নিয়ে আসুন।"
+      }
+    ],
+    "needs_input": [
+      "brand_name",
+      "approved_product",
+      "approved_brand_facts"
+    ]
+  },
+  "brief": {
+    "status": 201,
+    "steps": "input.request:done guard.permission:done report.metrics:done report.quality:need report.rules:done report.tasks:done commit.version:done(0s) you.read:you"
+  },
+  "thread": {
+    "id": "481e8dc5-4db3-43bd-a608-18361eb03b99",
+    "title": "为本周校园下午茶写一条社媒文案，突出和朋友一起来店里喝茶",
+    "taskId": "dfe2b160-d3ee-488b-afbc-8a3b51cddacc",
+    "updatedAt": "2026-10-27T18:21:24.824Z",
+    "state": "waiting"
+  },
+  "message_kinds": [
+    "user:text",
+    "agent:task(frozen v1)",
+    "user:text",
+    "agent:task",
+    "user:text",
+    "agent:brief"
+  ]
+}

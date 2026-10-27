@@ -1,0 +1,21 @@
+{
+  "date_local": "2026-10-28",
+  "scope": "conversation-first /assistant with a live Agent process map drawn only from server-recorded steps; audit fixes",
+  "local_gates": { "lint": 0, "typecheck": 0, "security_scan": "clean", "npm_test": { "total": 191, "passed": 191, "failed": 0, "skipped": 0 } },
+  "browser_acceptance": { "script": "tests/browser_v2.py", "passed": 18, "page_errors": 0, "csp_violations": 0, "evidence": "browser-checks.json, screenshots/browser/" },
+  "server": {
+    "host": "107.151.246.46",
+    "release_id": "20261027-181927",
+    "tarball_sha256": "fd833940b58387fe7830771e644b17a50aa8d8e42bfe9b9cc8c4630787c5a88d",
+    "files_verified_on_server": 360,
+    "post_deploy_patch": "placeholder highlight for {{name}} in dist/apps/web/src/v2/chat-messages.js (sha256 verified, web restarted)",
+    "previous_release": "/opt/adda-demo/releases/20261027-171507",
+    "pre_deploy_backup": "pre-deploy-20261027T181956Z.json",
+    "provider": "codebuddy_cli (owner subscription) / deepseek-v4.1-flash, shown to users only as 'Agent'",
+    "live_acceptance": "server-acceptance.json: connection test 200; first draft ready in 21s, revision ready in 21s, both with 18 recorded steps; brief with 8 recorded steps; earlier run frozen",
+    "screenshots": "screenshots/server/"
+  },
+  "real_model_tested": true,
+  "external_writes": false,
+  "not_accepted": ["real store brand facts/menu", "native Bangla review", "model cost and reliability evaluation", "customer UAT"]
+}

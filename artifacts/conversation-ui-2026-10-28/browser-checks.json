@@ -1,0 +1,103 @@
+{
+  "started_at": "2026-10-27T18:59:58.796062+00:00",
+  "synthetic": true,
+  "real_model_tested": false,
+  "external_writes": false,
+  "status": "passed",
+  "finished_at": "2026-10-27T19:00:13.696346+00:00",
+  "checks": [
+    {
+      "name": "login screen renders in English, Chinese and Bengali with one layout",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "owner lands in one conversation with the composer, quick actions and the demo banner",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "language switch re-renders the same conversation layout and persists across reloads",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "daily brief in the thread: verified metrics only, at most three priorities, closed with evidence, its steps recorded",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "task drafted in the conversation, confirmed, copied, kit downloaded and manual publication recorded (without secure-context APIs)",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "a follow-up message revises the task; the previous version and its confirmation are handled explicitly",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "content: Bengali human review, submission and approval of the exact version, inside the conversation",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "POS CSV previewed before commit; import reconciled",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "content, campus, members, customer voice, store profile and business data open as in-thread tools",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "campaign times are converted with the store timezone (Dhaka), not the browser timezone (Shanghai)",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "outreach approved for a fixed audience snapshot and exported without contact fields",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "customer voice: reply approved, manual task created and completed with evidence; nothing auto-sent",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "licensed media registered with rights and allowed uses",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "mobile conversation has no horizontal overflow in Chinese and Bengali; history opens as a drawer",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "customer registers, verifies in test mode and receives a coupon; UI follows the chosen language",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "cashier reserves the coupon; revenue waits for the POS match",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "local reviewer reaches the review queue in Bengali",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "no page errors and no CSP violations across all surfaces",
+      "passed": true,
+      "detail": null
+    }
+  ],
+  "page_errors": [],
+  "csp_violations": [],
+  "passed": 18
+}

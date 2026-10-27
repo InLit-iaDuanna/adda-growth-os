@@ -1,5 +1,70 @@
 # ADDA 服务器演示部署
 
+## 2026-10-28 · Agent 驱动的对话与工作台
+
+- **版本**：
+  - 发布目录 `/opt/adda-demo/releases/20261027-210320`，服务器上逐一核对了 287 个文件的 SHA-256；
+  - 上一版本是 `20261027-205257`（同日首发，之后补了经营对比和文案修正），再往前是 `20261027-181927`；
+  - 每次安装前，安装器都会把数据库备份到 `/opt/adda-demo/backups/pre-deploy-*.json`。
+- **Agent 配置**：`deploy/set-ai-provider.sh codebuddy` 现在会写入以下配置：
+  - `CODEBUDDY_EFFORT=max`
+  - `CODEBUDDY_AUTOCOMPACT=1m`
+  - `CODEBUDDY_TIMEOUT_MS=300000`
+  - `CODEBUDDY_MAX_OUTPUT_BYTES=10000000`
+- **worker**：分成回合、任务、模拟器、心跳四条通道，模型调用期间心跳照常发送。
+- **演示门店菜单**：负责人通过界面加入了 3 个标注为 Synthetic 的演示商品（180 / 160 / 220 BDT），供收银台和模拟营业使用。品牌资料仍然缺失。
+- **真实验收**：证据见 [artifacts/agent-workspace-2026-10-28](../artifacts/agent-workspace-2026-10-28/README.md)。
+  - 「嗨」只回复，不建任务；
+  - 问生意的回答引用了 67 个数字，全部来自门店数据；
+  - 写文案、改稿各用时约 35 秒；
+  - 模拟营业由 Agent 设计客流，并补齐了 7 天数据；
+  - 收银台结账一单。
+- **回滚**：执行 `ln -sfn "$(cat /opt/adda-demo/previous-release)" /opt/adda-demo/current && systemctl restart adda-demo-web adda-demo-worker`。新增字段都是可选的，旧版本会忽略它们。
+
+## 2026-10-28 · 对话式店长助理
+
+- **版本**：
+  - 发布目录 `/opt/adda-demo/releases/20261027-181927`；
+  - tarball 的 sha256 为 `fd833940b58387fe…`，服务器上逐一核对了 360 个文件；
+  - 部署后补丁：`dist/apps/web/src/v2/chat-messages.js`，增加 `{{name}}` 占位符高亮，已核对 sha256。
+  - 部署后补丁 2（2026-10-28）：公网 `http://` 地址不是浏览器的「安全环境」，没有 `crypto.randomUUID` 和剪贴板接口，导致发消息、复制文案失败。已为 `client-kit`、`owner-tasks`、`i18n/common` 加兼容实现；同时修正「导入订单」工具卡直接定位到导入表单。补丁前的文件备份在 `/var/backups/adda-demo-patch-before-*.tgz`。补丁后服务器与本机 144 个源文件和编译产物哈希一致。
+- **使用指南**：[docs/guide/README.md](guide/README.md)；可直接发给店长的单文件版本是 `docs/guide/店长助理使用指南.html`（用 `python3 scripts/build-guide.py` 重新生成）。
+- **备份与回滚**：
+  - 上一版本记录在 `previous-release`（`20261027-171507`）；
+  - 部署前的数据备份为 `pre-deploy-20261027T181956Z.json`。
+- **模型**：AI 提供方仍为 CodeBuddy，使用负责人的订阅，未作改动。
+- **真实验收**：证据见 [artifacts/conversation-ui-2026-10-28](../artifacts/conversation-ui-2026-10-28/README.md)。
+  - 连接测试返回 200；
+  - 第一稿和改稿各用时 21 秒；
+  - 简报完成。
+- **本机模型地址**：托管服务器不允许把兼容模型地址填成本机回环地址。本地安装如需使用本机模型，请设置 `ADDA_ALLOW_LOOPBACK_MODEL=true`，或使用 local 模式。
+
+
+## 2026-10-28 · 店长助理接入 CodeBuddy 订阅
+
+- **版本**：发布目录 `/opt/adda-demo/releases/20261027-171507`（服务器时间为 UTC）。上一版本记录在 `/opt/adda-demo/previous-release`，部署前备份为 `pre-deploy-20261027T171532Z.json`。
+- **CLI**：`/opt/adda-demo/codebuddy`，固定版本 `@tencent-ai/codebuddy-code@2.164.0`（`npm --ignore-scripts`，锁文件在同一目录）。服务以 `adda-demo` 身份调用它，只开放 `StructuredOutput` 工具。
+- **切换模型**：
+
+  ```sh
+  bash /opt/adda-demo/current/deploy/set-ai-provider.sh codebuddy deepseek-v4.1-flash   # 用 CodeBuddy
+  bash /opt/adda-demo/current/deploy/set-ai-provider.sh offline                         # 退回离线模板
+  ```
+
+- **重新登录 CodeBuddy**（登录过期，任务显示 `codebuddy_provider_failed` 时）。服务账号的 shell 是 nologin，必须显式指定 `SHELL=/bin/bash`：
+
+  ```sh
+  T="sudo -u adda-demo -H env PATH=/opt/adda-demo/node/bin:/usr/bin:/bin HOME=/var/lib/adda-demo SHELL=/bin/bash tmux -L cblogin"
+  $T new-session -d -s login -c /var/lib/adda-demo/codebuddy-login /opt/adda-demo/codebuddy/node_modules/.bin/codebuddy
+  $T send-keys -t login Enter     # 信任这个空目录
+  $T send-keys -t login Enter     # 选择 Log in via Chinese Site
+  $T capture-pane -p -J -t login  # 复制登录链接，在浏览器中打开并授权
+  $T kill-server                  # 授权完成后关闭
+  ```
+
+- **证据**：[artifacts/G08/codebuddy-server-2026-10-28](../artifacts/G08/codebuddy-server-2026-10-28/README.md)。
+
+
 ## 2026-10-27 · v2 界面与 adda.suiwu.ai
 
 - **版本**：发布目录 `/opt/adda-demo/releases/20261027-001449`，源码提交 `e44ca90`。上一版本记录在 `/opt/adda-demo/previous-release`，部署前数据备份为 `/opt/adda-demo/backups/pre-deploy-20261027T001710Z.json`。服务器上逐文件核对了 340 个文件的 SHA-256，证据见 [artifacts/G10/server-deploy-2026-10-27](../artifacts/G10/server-deploy-2026-10-27/deployment.json)。
@@ -30,11 +95,11 @@
 
 ---
 
-## 2026-10-14 首次部署
+## 2026-10-14 首次部署（历史记录）
 
-## 当前入口和边界
+## 当时的入口和边界
 
-运营：<http://107.151.246.46:8088/admin>；审核：<http://107.151.246.46:8088/review>；收银：<http://107.151.246.46:8088/staff>。
+运营：<http://107.151.246.46:8088/admin>（已于 2026-10-27 改为跳转到 `/assistant`）；审核：<http://107.151.246.46:8088/review>；收银：<http://107.151.246.46:8088/staff>。
 
 这是隔离 DEMO 环境：Node HTTP、JSON file-dev 仓储、合成租户、离线确定性 AI。真实外发关闭，WhatsApp 未配置，POS 使用人工 CSV。不要将此次可访问部署解释为 PostgreSQL、真实模型/渠道或 PRODUCTION_READY 验收。当前只提供 HTTP；录入真实客户资料前仍需 HTTPS 和生产能力验收。
 

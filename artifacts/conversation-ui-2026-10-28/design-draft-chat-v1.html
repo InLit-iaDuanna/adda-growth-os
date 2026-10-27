@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ADDA · 对话式店长助理 · 视觉稿 v1</title>
+<style>
+:root{
+  --ink:#1a3320;--ink-2:#3d5c44;--ink-3:#6b8a70;--ink-4:#9db8a0;
+  --line:#dce9de;--canvas:#f0f6f1;--white:#fff;
+  --green:#0f4a1a;--green-m:#1a6628;--green-l:#e2f0e4;
+  --yellow:#c8a800;--yellow-b:#e8c000;--yellow-l:#fdf5cc;
+  --red:#a3341f;--red-l:#fbebe6;--r:3px;
+  --font:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI","PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei","Noto Sans Bengali","Kohinoor Bangla",sans-serif;
+  --mono:"SF Mono","Cascadia Mono",ui-monospace,monospace;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:14px;-webkit-font-smoothing:antialiased}
+body{font-family:var(--font);color:var(--ink);background:var(--white);line-height:1.6}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+
+.demo{background:var(--yellow-l);color:#6a5200;font-size:12px;padding:7px 24px}
+.app{display:grid;grid-template-columns:248px 1fr;grid-template-rows:minmax(0,1fr);height:calc(100vh - 33px)}
+
+/* rail: history only, no feature menu */
+.rail{border-right:1px solid var(--line);display:flex;flex-direction:column;padding:28px 0 20px}
+.brand{padding:0 24px 28px}
+.brand b{font-size:20px;font-weight:800;letter-spacing:-.4px;color:var(--green)}
+.brand small{display:block;font-size:11px;color:var(--ink-4);letter-spacing:.3px}
+.new{margin:0 20px 26px;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;padding:10px 14px;border:1px solid var(--line);border-radius:var(--r)}
+.new:hover{border-color:var(--ink)}
+.hist{flex:1;overflow:auto}
+.hist h6{font-size:10px;letter-spacing:1.6px;color:var(--ink-4);font-weight:600;padding:0 24px;margin:14px 0 6px}
+.hist a{display:flex;align-items:center;gap:10px;padding:8px 24px;font-size:13px;color:var(--ink-2);text-decoration:none}
+.hist a[aria-current]{background:var(--canvas);color:var(--ink);font-weight:600;box-shadow:inset 2px 0 var(--green)}
+.hist .dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;background:var(--line)}
+.hist .dot.run{background:var(--yellow-b)}.hist .dot.wait{background:var(--ink)}
+.me{border-top:1px solid var(--line);padding:16px 24px 0;font-size:12px;color:var(--ink-3)}
+.me strong{display:block;font-size:13px;color:var(--ink)}
+
+/* main */
+.main{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--white)}
+.top{display:flex;align-items:center;justify-content:space-between;padding:16px 40px;border-bottom:1px solid var(--line)}
+.top h1{font-size:15px;font-weight:700;letter-spacing:-.2px}
+.top .meta{display:flex;gap:18px;align-items:center;font-size:12px;color:var(--ink-3)}
+.lang{display:flex;border:1px solid var(--line);border-radius:20px;padding:2px}
+.lang button{font-size:11px;font-weight:600;padding:3px 10px;border-radius:16px;color:var(--ink-3)}
+.lang button[aria-pressed=true]{background:var(--ink);color:var(--white)}
+
+.thread{flex:1;overflow:auto;padding:36px 40px 24px}
+.col{max-width:780px;margin:0 auto}
+.turn{margin-bottom:40px}
+.who{font-size:10px;letter-spacing:1.6px;color:var(--ink-4);font-weight:600;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.who i{width:16px;height:16px;border-radius:50%;background:var(--green);display:inline-block;position:relative}
+.who i::after{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--yellow-b)}
+.say{font-size:15px;line-height:1.75;color:var(--ink)}
+.say+.say{margin-top:8px}
+.user{display:flex;justify-content:flex-end;margin-bottom:40px}
+.user p{max-width:520px;background:var(--ink);color:var(--white);font-size:14px;padding:12px 16px;border-radius:var(--r) var(--r) 0 var(--r);line-height:1.65}
+
+/* daily brief, in-thread */
+.brief{margin-top:18px;border-top:2px solid var(--ink);padding-top:18px}
+.brief .date{font-size:30px;font-weight:800;letter-spacing:-.8px;line-height:1.1}
+.brief .date span{font-size:14px;font-weight:500;color:var(--ink-3);letter-spacing:0;margin-left:10px}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);margin:20px 0 6px;border-bottom:1px solid var(--line)}
+.nums div{padding:0 0 14px}
+.nums small{display:block;font-size:11px;color:var(--ink-4)}
+.nums b{font-size:18px;font-weight:700;color:var(--ink-4)}
+.nums em{display:block;font-style:normal;font-size:11px;color:var(--yellow)}
+.todo{list-style:none;margin-top:6px}
+.todo li{display:flex;gap:14px;align-items:baseline;padding:13px 0;border-bottom:1px solid var(--line);font-size:14px}
+.todo li:last-child{border-bottom:0}
+.prio{font-size:10px;font-weight:800;padding:2px 8px;border-radius:2px;background:var(--canvas);color:var(--ink-2);flex-shrink:0}
+.prio.p1{background:var(--ink);color:var(--yellow-b)}
+.todo small{display:block;font-size:12px;color:var(--ink-3)}
+.acts{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+.btn{font-size:13px;font-weight:600;padding:9px 16px;border-radius:var(--r);border:1px solid var(--line);background:var(--white)}
+.btn:hover{border-color:var(--ink)}
+.btn.dark{background:var(--ink);color:var(--white);border-color:var(--ink)}
+.btn.green{background:var(--green);color:var(--white);border-color:var(--green)}
+
+/* agent process mind map */
+.run{margin:16px 0 4px;background:var(--canvas);border-radius:var(--r);padding:16px 18px 12px}
+.run-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.run-head .t{font-size:10px;letter-spacing:1.6px;font-weight:700;color:var(--ink-3)}
+.run-head .s{font-size:12px;color:var(--ink-2);display:flex;align-items:center;gap:8px}
+.run-head .s.live{color:#7a6000}
+.run-head .s.live::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--yellow-b);animation:pulse 1.4s ease-in-out infinite}
+.map{width:100%;height:auto;display:block;overflow:visible}
+.map .lk{fill:none;stroke:var(--ink-4);stroke-width:1}
+.map .lk.on{stroke:var(--green-m)}
+.map .lk.wait{stroke-dasharray:3 4}
+.map .lb{font-size:13px;font-weight:600;fill:var(--ink)}
+.map .sb{font-size:11px;fill:var(--ink-3)}
+.map .wait .lb{fill:var(--ink-4)}
+.map .done circle{fill:var(--green)}
+.map .need circle{fill:var(--yellow-l);stroke:var(--yellow);stroke-width:1.5}
+.map .need .sb{fill:#8a6c00}
+.map .skip circle{fill:var(--white);stroke:var(--ink-4);stroke-dasharray:2 2}
+.map .skip .lb{fill:var(--ink-4);font-weight:500}
+.map .wait circle{fill:var(--white);stroke:var(--ink-4)}
+.map .you circle{fill:var(--ink)}
+.map .you circle.c{fill:var(--yellow-b)}
+.map .live circle{fill:var(--yellow-b)}
+.map .live circle.ring{fill:none;stroke:var(--yellow-b);stroke-width:1.5;transform-box:fill-box;transform-origin:center;animation:ring 1.6s ease-out infinite}
+.map .root .lb{font-weight:800}
+.run-foot{display:flex;gap:16px;flex-wrap:wrap;font-size:11px;color:var(--ink-4);margin-top:6px;border-top:1px solid var(--line);padding-top:9px}
+.run-foot b{color:var(--ink-3);font-weight:600}
+.steps{display:none}
+@keyframes pulse{50%{opacity:.35}}
+@keyframes ring{from{transform:scale(1);opacity:.9}to{transform:scale(2.6);opacity:0}}
+@media (prefers-reduced-motion:reduce){.map .live circle.ring,.run-head .s.live::before{animation:none}}
+
+/* draft */
+.draft{margin-top:18px}
+.seg{display:flex;gap:22px;border-bottom:1px solid var(--line);margin-bottom:18px}
+.seg button{font-size:12px;font-weight:600;color:var(--ink-3);padding:0 0 9px;border-bottom:2px solid transparent;margin-bottom:-1px}
+.seg button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink)}
+.seg .bn{margin-left:auto;font-size:11px;color:#8a6c00;font-weight:600;padding-bottom:9px}
+.draft h3{font-size:22px;font-weight:800;letter-spacing:-.5px;line-height:1.3;margin-bottom:12px}
+.draft p{font-size:15px;line-height:1.85;color:var(--ink-2);margin-bottom:10px}
+.ph{background:var(--yellow-l);color:#6a5200;padding:0 4px;border-radius:2px;font-weight:600}
+.cta{display:inline-block;margin-top:4px;font-size:13px;font-weight:700;color:var(--green);border-bottom:2px solid var(--yellow-b);padding-bottom:1px}
+.missing{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:18px;font-size:12px;color:var(--ink-3)}
+.missing span{background:var(--yellow-l);color:#6a5200;padding:3px 9px;border-radius:2px;font-weight:600;font-size:11px}
+.ver{font-size:11px;color:var(--ink-4);margin-top:14px}
+
+/* composer */
+.dock{padding:0 40px 22px;background:linear-gradient(transparent,var(--white) 30%)}
+.chips{max-width:780px;margin:0 auto 10px;display:flex;gap:8px;flex-wrap:wrap}
+.chips button{font-size:12px;color:var(--ink-2);border:1px solid var(--line);border-radius:20px;padding:5px 13px;background:var(--white)}
+.chips button:hover{border-color:var(--ink)}
+.chips .n{background:var(--ink);color:var(--yellow-b);border-radius:10px;font-size:10px;font-weight:700;padding:0 6px;margin-left:4px}
+.box{max-width:780px;margin:0 auto;border:1px solid var(--ink);border-radius:var(--r);background:var(--white)}
+.box textarea{display:block;width:100%;border:0;resize:none;font:inherit;font-size:15px;padding:14px 16px 4px;outline:none;color:var(--ink);height:52px}
+.box textarea::placeholder{color:var(--ink-4)}
+.bar{display:flex;align-items:center;gap:14px;padding:8px 10px 10px 16px;font-size:12px;color:var(--ink-3)}
+.bar .out{display:flex;gap:4px;margin-left:auto}
+.bar .out button{font-size:11px;font-weight:600;padding:3px 9px;border-radius:2px;color:var(--ink-3);border:1px solid var(--line)}
+.bar .out button[aria-pressed=true]{background:var(--green-l);color:var(--green);border-color:var(--green-l)}
+.send{width:34px;height:34px;border-radius:var(--r);background:var(--ink);color:var(--yellow-b);font-size:16px;font-weight:800}
+.hint{max-width:780px;margin:8px auto 0;font-size:11px;color:var(--ink-4)}
+
+@media (max-width:760px){
+  .app{grid-template-columns:1fr}.rail{display:none}
+  .top{padding:10px 16px}.top h1{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.top .meta>span{display:none}
+  .lang button{white-space:nowrap;padding:3px 8px}
+  .thread{padding:22px 18px}.dock{padding:0 12px 12px}
+  .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-left:-12px;margin-right:-12px;padding:0 12px}
+  .chips button{flex-shrink:0}
+  .hint{display:none}
+  .user p{max-width:86%}
+  .nums{grid-template-columns:repeat(2,1fr)}
+  .map{display:none}
+  .steps{display:block;list-style:none;margin:4px 0 2px}
+  .steps li{display:flex;gap:10px;font-size:13px;padding:5px 0 5px 2px;position:relative}
+  .steps li::before{content:"";width:9px;height:9px;border-radius:50%;margin-top:6px;flex-shrink:0;background:var(--green)}
+  .steps li.need::before{background:var(--yellow-l);border:1.5px solid var(--yellow)}
+  .steps li.skip::before{background:var(--white);border:1px dashed var(--ink-4)}
+  .steps li.you::before{background:var(--yellow-b);box-shadow:0 0 0 3px var(--ink)}
+  .steps small{color:var(--ink-3);font-size:12px;margin-left:auto;text-align:right}
+  .brief .date{font-size:26px}
+  .draft h3{font-size:20px}
+}
+</style>
+</head>
+<body>
+<div class="demo">演示门店 · 仅合成数据 · 对外发送已关闭</div>
+<div class="app">
+  <aside class="rail" aria-label="对话">
+    <div class="brand"><b>ADDA</b><small>店长助理 · DEMO Store</small></div>
+    <button class="new" type="button">＋ 新对话</button>
+    <nav class="hist" aria-label="历史对话">
+      <h6>今天</h6>
+      <a href="#" aria-current="page"><span class="dot wait"></span>校园下午茶文案</a>
+      <a href="#"><span class="dot"></span>今日简报</a>
+      <h6>昨天</h6>
+      <a href="#"><span class="dot"></span>考试周活动方案</a>
+      <a href="#"><span class="dot"></span>导入 POS 订单</a>
+      <h6>本周</h6>
+      <a href="#"><span class="dot"></span>会员回访名单</a>
+      <a href="#"><span class="dot"></span>门店资料：菜单价格</a>
+    </nav>
+    <div class="me"><strong>Demo Owner</strong>门店负责人 · 演示　<button type="button" class="faint">退出</button></div>
+  </aside>
+
+  <main class="main">
+    <header class="top">
+      <h1>校园下午茶文案</h1>
+      <div class="meta">
+        <span>模型：CodeBuddy（你的订阅）</span>
+        <div class="lang" role="group" aria-label="界面语言"><button aria-pressed="false">EN</button><button aria-pressed="true">中文</button><button aria-pressed="false">বাংলা</button></div>
+      </div>
+    </header>
+
+    <div class="thread"><div class="col">
+
+      <!-- 1. 开场即今日简报：日报不再是单独页面 -->
+      <section class="turn">
+        <div class="who"><i></i>ADDA</div>
+        <p class="say">早上好。订单还没导入，所以营收和复购暂时看不了，我先把今天最值得做的三件事排好了。</p>
+        <div class="brief">
+          <div class="date">10 月 28 日<span>周三 · 达卡时间</span></div>
+          <div class="nums">
+            <div><small>净实收</small><b>暂不可用</b><em>尚未导入订单</em></div>
+            <div><small>合格订单</small><b>暂不可用</b><em>尚未导入订单</em></div>
+            <div><small>7 天首购转化</small><b>暂不可用</b><em>尚未导入订单</em></div>
+            <div><small>30 天复购</small><b>暂不可用</b><em>尚未导入订单</em></div>
+          </div>
+          <ul class="todo">
+            <li><span class="prio p1">P1</span><div>导入昨天的 POS 订单<small>没有订单，所有经营判断都只能是猜测</small></div></li>
+            <li><span class="prio">P2</span><div>补齐品牌名和至少一个已批准商品<small>草稿目前只能用占位符</small></div></li>
+            <li><span class="prio">P3</span><div>确认本周校园活动的文案<small>草稿 v1 在下面，等你确认</small></div></li>
+          </ul>
+          <div class="acts"><button class="btn dark" type="button">导入订单 CSV</button><button class="btn" type="button">补品牌资料</button></div>
+        </div>
+      </section>
+
+      <!-- 2. 用户发起任务 -->
+      <div class="user"><p>为本周校园下午茶写一条社媒文案，突出和朋友一起来店里喝茶，中英孟三语。</p></div>
+
+      <!-- 3. Agent 过程导图（已完成）+ 草稿 -->
+      <section class="turn">
+        <div class="who"><i></i>ADDA</div>
+        <div class="run" aria-label="Agent 过程">
+          <div class="run-head"><span class="t">AGENT 过程</span><span class="s">已完成 · 27 秒　<button type="button" class="faint">收起</button></span></div>
+          <svg class="map" viewBox="0 0 720 172" role="img" aria-label="需求 到 理解意图 到 读取门店事实 到 CodeBuddy 起草 到 规则校验 到 等你确认">
+            <path class="lk on" d="M80 86 C98 86 98 86 114 86"/>
+            <path class="lk on" d="M192 86 C214 86 208 36 230 36"/><path class="lk on" d="M192 86 C212 86 212 86 230 86"/><path class="lk" d="M192 86 C214 86 208 136 230 136"/>
+            <path class="lk on" d="M308 36 C330 36 324 86 346 86"/><path class="lk on" d="M308 86 C328 86 328 86 346 86"/><path class="lk" d="M292 136 C326 136 324 86 346 86"/>
+            <path class="lk on" d="M467 86 C490 86 484 36 508 36"/><path class="lk on" d="M467 86 C488 86 488 86 508 86"/><path class="lk on" d="M467 86 C490 86 484 136 508 136"/>
+            <path class="lk on" d="M587 36 C612 36 608 86 634 86"/><path class="lk on" d="M587 86 C610 86 610 86 634 86"/><path class="lk on" d="M587 136 C612 136 608 86 634 86"/>
+            <g class="done root"><circle cx="6" cy="86" r="5"/><text class="lb" x="16" y="90">你的需求</text><text class="sb" x="16" y="108">下午茶文案</text></g>
+            <g class="done"><circle cx="120" cy="86" r="5"/><text class="lb" x="130" y="90">理解意图</text><text class="sb" x="130" y="108">文案 · 三语</text></g>
+            <g class="need"><circle cx="236" cy="36" r="5"/><text class="lb" x="246" y="40">品牌资料</text><text class="sb" x="246" y="58">缺失·占位</text></g>
+            <g class="need"><circle cx="236" cy="86" r="5"/><text class="lb" x="246" y="90">菜单价格</text><text class="sb" x="246" y="108">缺失·不写</text></g>
+            <g class="skip"><circle cx="236" cy="136" r="5"/><text class="lb" x="246" y="140">指标</text><text class="sb" x="246" y="158">不需要</text></g>
+            <g class="done"><circle cx="352" cy="86" r="5"/><text class="lb" x="362" y="90">CodeBuddy 起草</text><text class="sb" x="362" y="108">deepseek · 24 秒</text></g>
+            <g class="done"><circle cx="514" cy="36" r="5"/><text class="lb" x="524" y="40">数字核对</text><text class="sb" x="524" y="58">通过</text></g>
+            <g class="done"><circle cx="514" cy="86" r="5"/><text class="lb" x="524" y="90">优惠核对</text><text class="sb" x="524" y="108">通过</text></g>
+            <g class="need"><circle cx="514" cy="136" r="5"/><text class="lb" x="524" y="140">孟语</text><text class="sb" x="524" y="158">需本地复核</text></g>
+            <g class="you"><circle cx="640" cy="86" r="6"/><circle class="c" cx="640" cy="86" r="2.5"/><text class="lb" x="652" y="90">等你确认</text><text class="sb" x="652" y="108">草稿 v1</text></g>
+          </svg>
+          <ol class="steps">
+            <li>理解意图<small>营销文案 · 三语</small></li>
+            <li class="need">品牌资料、菜单价格<small>缺失 · 用占位</small></li>
+            <li class="skip">经营指标<small>本任务不需要</small></li>
+            <li>CodeBuddy 起草<small>24 秒</small></li>
+            <li>数字、优惠核对<small>通过</small></li>
+            <li class="need">孟语<small>需本地复核</small></li>
+            <li class="you">等你确认<small>草稿 v1</small></li>
+          </ol>
+          <div class="run-foot"><span>数据 <b>门店已批准事实 0 条</b></span><span>模型 <b>CodeBuddy · 你的订阅</b></span><span>对外发送 <b>关闭</b></span></div>
+        </div>
+
+        <div class="draft">
+          <div class="seg" role="tablist"><button role="tab" aria-selected="true">中文</button><button role="tab" aria-selected="false">EN</button><button role="tab" aria-selected="false">বাংলা</button><span class="bn">孟语需本地复核</span></div>
+          <h3>放学别急着走，和朋友坐一会儿</h3>
+          <p>校园下午茶，留一点时间给你和朋友。叫上平时一起上课的同学，找个位置坐下来，点上一杯，聊聊今天发生的琐事。不用赶时间，坐在一起就够了。</p>
+          <p><span class="ph">[品牌名]</span> 门店下午茶时段供应内容与时间，以门店当日公示为准。</p>
+          <span class="cta">约上朋友，一起到店坐坐</span>
+          <div class="missing">还缺：<span>品牌名</span><span>已批准商品</span><span>品牌资料</span></div>
+          <div class="acts"><button class="btn green" type="button">确认这一版</button><button class="btn" type="button">直接改字</button><button class="btn" type="button">导出给人工发布</button></div>
+          <div class="ver">草稿 v1 · 10:42 · 确认后才会进入可发布状态；不会自动发出</div>
+        </div>
+      </section>
+
+      <!-- 4. 用户直接用对话改稿 -->
+      <div class="user"><p>短一点，强调考试周来喝一杯放松一下。</p></div>
+
+      <!-- 5. 正在运行的过程导图 -->
+      <section class="turn">
+        <div class="who"><i></i>ADDA</div>
+        <p class="say">好，按「更短、考试周放松」改第二版，沿用上一版的门店资料。</p>
+        <div class="run" aria-label="Agent 过程（进行中）">
+          <div class="run-head"><span class="t">AGENT 过程</span><span class="s live">进行中 · 已用 9 秒</span></div>
+          <svg class="map" viewBox="0 0 720 120" role="img" aria-label="改稿进行中：CodeBuddy 正在改稿">
+            <path class="lk on" d="M86 60 C100 60 100 60 114 60"/>
+            <path class="lk on" d="M192 60 C212 60 212 60 230 60"/>
+            <path class="lk on" d="M308 60 C328 60 328 60 346 60"/>
+            <path class="lk wait" d="M467 60 C490 60 484 30 508 30"/><path class="lk wait" d="M467 60 C490 60 484 90 508 90"/>
+            <path class="lk wait" d="M600 30 C618 30 614 60 634 60"/><path class="lk wait" d="M586 90 C614 90 610 60 634 60"/>
+            <g class="done root"><circle cx="6" cy="60" r="5"/><text class="lb" x="16" y="64">修改意见</text><text class="sb" x="16" y="82">更短·考试周</text></g>
+            <g class="done"><circle cx="120" cy="60" r="5"/><text class="lb" x="130" y="64">理解意图</text><text class="sb" x="130" y="82">改稿 · 三语</text></g>
+            <g class="done"><circle cx="236" cy="60" r="5"/><text class="lb" x="246" y="64">门店事实</text><text class="sb" x="246" y="82">沿用 v1</text></g>
+            <g class="live"><circle class="ring" cx="352" cy="60" r="5"/><circle cx="352" cy="60" r="5"/><text class="lb" x="362" y="64">CodeBuddy 改稿</text><text class="sb" x="362" y="82">进行中 · 9 秒</text></g>
+            <g class="wait"><circle cx="514" cy="30" r="5"/><text class="lb" x="524" y="34">数字、优惠</text></g>
+            <g class="wait"><circle cx="514" cy="90" r="5"/><text class="lb" x="524" y="94">孟语标记</text></g>
+            <g class="wait"><circle cx="640" cy="60" r="5"/><text class="lb" x="652" y="64">草稿 v2</text></g>
+          </svg>
+          <ol class="steps">
+            <li>理解意图<small>改稿 · 三语</small></li>
+            <li>门店事实<small>沿用 v1</small></li>
+            <li class="need">CodeBuddy 改稿<small>进行中 · 9 秒</small></li>
+            <li class="skip">核对与孟语标记<small>等待</small></li>
+          </ol>
+          <div class="run-foot"><span>上一版 v1 保留</span><span>v1 的确认状态会因改稿失效</span></div>
+        </div>
+      </section>
+
+    </div></div>
+
+    <div class="dock">
+      <div class="chips"><button type="button">今日简报</button><button type="button">写一条文案</button><button type="button">活动方案</button><button type="button">导入订单</button><button type="button">待确认<span class="n">1</span></button><button type="button">门店资料</button></div>
+      <div class="box">
+        <textarea aria-label="给 ADDA 的消息" placeholder="跟 ADDA 说你今天想完成什么……"></textarea>
+        <div class="bar"><button type="button">＋ 附件（订单 CSV）</button><span class="out"><button aria-pressed="true">中</button><button aria-pressed="true">EN</button><button aria-pressed="true">বাং</button></span><button class="send" type="button" aria-label="发送">↑</button></div>
+      </div>
+      <p class="hint">ADDA 只出草稿；价格、优惠和发布都要你确认。数字只来自导入的订单。</p>
+    </div>
+  </main>
+</div>
+</body>
+</html>

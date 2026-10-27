@@ -1,0 +1,38 @@
+{
+  "date_local": "2026-10-28",
+  "server_time_utc": "2026-10-27T17:15Z",
+  "host": "107.151.246.46",
+  "release_id": "20261027-171507",
+  "previous_release": "/opt/adda-demo/releases/20261027-170937",
+  "pre_deploy_backups": ["pre-deploy-20261027T170947Z.json", "pre-deploy-20261027T171532Z.json"],
+  "provider": {
+    "AI_PROVIDER": "codebuddy_cli",
+    "transport": "cli",
+    "cli": "@tencent-ai/codebuddy-code@2.164.0",
+    "cli_integrity": "sha512-1DvSEszHJQUysANsE1GF78dn6tWWjUpQYI4xZfJe5MTQqj3AfZDTywrNYJRKW2jTLYK8QaIX5rOSB8hUNFp8wA==",
+    "install": "/opt/adda-demo/codebuddy, npm --ignore-scripts, lockfile on server",
+    "model": "deepseek-v4.1-flash",
+    "allowed_tools": ["StructuredOutput"],
+    "login": "owner completed CodeBuddy China-site authorization for the adda-demo service account; credentials only under /var/lib/adda-demo/.codebuddy (0700)",
+    "live_external_writes": false
+  },
+  "local_gates": { "lint": 0, "typecheck": 0, "npm_test": { "total": 180, "passed": 180, "failed": 0, "skipped": 0 } },
+  "first_live_attempt": {
+    "task_status": "failed",
+    "error": "codebuddy_provider_failed",
+    "cause": "CLI 2.164 prints a message array and needs its StructuredOutput tool when --json-schema is set; adapter passed --tools \"\" and expected a single result object. Failure surfaced honestly, no template fallback."
+  },
+  "live_acceptance": {
+    "task_id": "8384e855-6f6c-4e6a-8e17-be506b90d066",
+    "kind": "copy",
+    "languages": ["zh-CN", "en", "bn"],
+    "status": "ready",
+    "provider": "codebuddy:deepseek-v4.1-flash",
+    "seconds": 27,
+    "bn_review_status": "needs_local_review",
+    "needs_input": ["brand_name", "approved_product", "approved_brand_facts"],
+    "approved_or_published": false,
+    "worker_codebuddy_failed_logs_after_fix": 0
+  },
+  "public_checks": { "http://107.151.246.46:8088/assistant": 200, "adda.suiwu.ai": "DNS record still absent" }
+}

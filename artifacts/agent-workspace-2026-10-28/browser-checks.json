@@ -1,0 +1,103 @@
+{
+  "started_at": "2026-10-27T21:02:43.592238+00:00",
+  "synthetic": true,
+  "real_model_tested": false,
+  "external_writes": false,
+  "status": "passed",
+  "finished_at": "2026-10-27T21:02:56.033722+00:00",
+  "checks": [
+    {
+      "name": "login screen renders in English, Chinese and Bengali with one layout",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "owner lands in the conversation; the rail holds Dashboard, Tasks, Members, Customer voice, Store profile and Store management; no demo banner",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "language switch re-renders the same layout and persists across reloads",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "\"hi\" gets a reply from the Agent; its pipeline shows only the five steps that ran; no task",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "daily brief in the thread: verified metrics only, at most three priorities, closed with evidence, its steps recorded",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "the Agent drafts on request; confirmed, copied, kit downloaded and manual publication recorded (without secure-context APIs)",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "a revision cue revises the draft; the previous version and its confirmation are handled explicitly",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "tasks page: Bengali human review, submission and approval of the exact version",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "dashboard (live, analysis, simulated sales), tasks, members, customer voice, store profile and store management open as pages; no CSV import",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "members: outreach approved for a fixed audience snapshot and exported without contact fields",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "customer voice: reply approved, manual task created and completed with evidence; nothing auto-sent",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "store management: the owner adds a staff account and changes its role; the till is listed with its link",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "simulated sales back-fill a week through the POS path; the dashboard shows the trend and a live feed marked simulated",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "mobile: conversation and dashboard without horizontal overflow; the rail opens as a drawer",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "customer registers, verifies in test mode and receives a coupon; UI follows the chosen language",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "cashier H5: products tapped, settled as an order priced by the server, on the dashboard at once; coupon matched to that order",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "local reviewer reaches the review queue in Bengali",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "no page errors and no CSP violations across all surfaces",
+      "passed": true,
+      "detail": null
+    }
+  ],
+  "page_errors": [],
+  "csp_violations": [],
+  "passed": 18
+}
