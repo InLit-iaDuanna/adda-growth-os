@@ -2,6 +2,7 @@ import type { ActorContext, DatabaseState } from './types';
 import { computeMetricBundle } from './metric-engine';
 import { assessMetricQuality } from './metric-quality';
 import { explicitTimestamp, requireCondition } from './validation';
+import { liveCompleteThrough } from './pos';
 
 export interface OrderSourceCoverage {
   storeId: string;
@@ -20,7 +21,9 @@ function orderCoverage(state: DatabaseState, tenantId: string, storeIds: string[
     return sources.map(source => {
       const committed = batches.filter(b => b.source === source && b.status === 'committed');
       const confirmed = committed.filter(b => b.errorCount === 0 && explicitTimestamp(b.completeThrough));
-      const latest = confirmed.map(b => Date.parse(b.completeThrough!)).sort((a, b) => b - a)[0];
+      // A connected POS (or the simulator) that checked in moments ago is complete up to now.
+      const live = liveCompleteThrough(state, tenantId, storeId, source, asOf);
+      const latest = live ? Date.parse(live) : confirmed.map(b => Date.parse(b.completeThrough!)).sort((a, b) => b - a)[0];
       const completeThrough = latest === undefined ? null : new Date(latest).toISOString();
       const observed = orders.some(o => o.source === source && Date.parse(o.paidAt) <= Date.parse(asOf));
       const status = !committed.length && !observed ? 'not_imported' : !completeThrough ? 'unconfirmed' : latest < Date.parse(asOf) ? 'stale' : observed ? 'complete' : 'confirmed_zero';

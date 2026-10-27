@@ -3,6 +3,9 @@ import { createHash, randomUUID } from 'node:crypto';
 
 export type ImportKind = 'orders' | 'refunds' | 'members';
 
+/** One line of an order, when the source provides it (POS push and the simulator do; CSV imports usually not). */
+export interface OrderItem { productId: string | null; name: string; qty: number; unitMinor: number }
+
 export interface OrderRecord {
   id: string;
   tenantId: string;
@@ -18,6 +21,10 @@ export interface OrderRecord {
   sourceRowHash: string;
   active: boolean;
   correctionOfId: string | null;
+  /** Optional line items; amounts stay authoritative in amountPaidMinor. */
+  items?: OrderItem[];
+  /** True for simulator-generated orders, so they are never mistaken for real sales. */
+  synthetic?: boolean;
   createdAt: string;
   updatedAt: string;
 }

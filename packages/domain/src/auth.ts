@@ -14,6 +14,7 @@ export type Permission =
   | 'outreach:dispatch'
   | 'integration:manage'
   | 'report:read'
+  | 'pos:checkout'
   | 'settings:manage';
 // Brand and menu operations remain separate from settings permissions.
 export type BrandPermission = 'brand:read' | 'brand:write' | 'brand:approve' | 'product:write' | 'asset:write' | 'import:write';
@@ -22,15 +23,15 @@ const permissions: Record<Role, ReadonlySet<Permission | BrandPermission>> = {
   PLATFORM_OPERATOR: new Set(['platform:manage', 'integration:manage']),
   OWNER: new Set([
     'campaign:read', 'campaign:create', 'campaign:edit_budget', 'campaign:approve',
-    'member:export', 'outreach:read', 'outreach:create', 'outreach:approve', 'outreach:dispatch', 'integration:manage', 'report:read', 'settings:manage', 'brand:read', 'brand:write', 'brand:approve', 'product:write', 'asset:write', 'import:write'
+    'member:export', 'outreach:read', 'outreach:create', 'outreach:approve', 'outreach:dispatch', 'integration:manage', 'report:read', 'pos:checkout', 'settings:manage', 'brand:read', 'brand:write', 'brand:approve', 'product:write', 'asset:write', 'import:write'
   ]),
   GROWTH_MANAGER: new Set([
     'campaign:read', 'campaign:create', 'campaign:edit_budget', 'campaign:approve',
-    'member:export', 'outreach:read', 'outreach:create', 'outreach:approve', 'outreach:dispatch', 'report:read', 'brand:read', 'brand:write', 'brand:approve', 'product:write', 'asset:write', 'import:write'
+    'member:export', 'outreach:read', 'outreach:create', 'outreach:approve', 'outreach:dispatch', 'report:read', 'pos:checkout', 'brand:read', 'brand:write', 'brand:approve', 'product:write', 'asset:write', 'import:write'
   ]),
   LOCAL_REVIEWER: new Set(['campaign:read', 'outreach:read', 'report:read', 'brand:read']),
-  STORE_MANAGER: new Set(['campaign:read', 'campaign:create', 'campaign:edit_budget', 'outreach:read', 'outreach:create', 'report:read', 'brand:read', 'product:write', 'asset:write', 'import:write']),
-  CASHIER: new Set(['campaign:read']),
+  STORE_MANAGER: new Set(['campaign:read', 'campaign:create', 'campaign:edit_budget', 'outreach:read', 'outreach:create', 'report:read', 'pos:checkout', 'brand:read', 'product:write', 'asset:write', 'import:write']),
+  CASHIER: new Set(['campaign:read', 'pos:checkout']),
   ANALYST: new Set(['campaign:read', 'outreach:read', 'report:read', 'brand:read'])
 };
 
