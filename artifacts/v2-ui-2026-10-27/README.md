@@ -11,7 +11,7 @@
 | `npm run lint` | 0 | — |
 | `npm run typecheck` | 0 | — |
 | `npm run build` | 0 | — |
-| `rm -rf dist && npm test` | 0 | 176/176 通过，0 跳过 |
+| `rm -rf dist && npm test` | 0 | 177/177 通过，0 跳过 |
 | `python3 tests/browser_v2.py` | 0 | 17/17 项（连续两次），页面错误 0，CSP 违规 0，见 [browser-checks.json](browser-checks.json) |
 
 日志文件写在本目录的 `*.log` 中，按仓库规则不入库；退出码和结果汇总在 [validation.json](validation.json)。

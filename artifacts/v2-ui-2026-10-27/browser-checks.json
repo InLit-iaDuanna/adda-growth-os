@@ -1,10 +1,10 @@
 {
-  "started_at": "2026-10-26T23:56:17.046235+00:00",
+  "started_at": "2026-10-27T00:12:27.599893+00:00",
   "synthetic": true,
   "real_model_tested": false,
   "external_writes": false,
   "status": "passed",
-  "finished_at": "2026-10-26T23:56:23.208254+00:00",
+  "finished_at": "2026-10-27T00:12:33.570103+00:00",
   "checks": [
     {
       "name": "login screen renders in English, Chinese and Bengali with one layout",

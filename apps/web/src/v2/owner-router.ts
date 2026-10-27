@@ -127,7 +127,7 @@ export function ownerRouter(K: any): void {
     try {
       const health = await api('/api/healthz');
       O.demo = health.demo;
-      $('demo-login').hidden = !health.demo;
+      $('demo-login').hidden = !(health.demo_login ?? health.demo);
       $('mode-bar').hidden = !health.demo;
       $('onboarding').hidden = !(health.has_business_data === false && (health.missing_configuration || []).length);
     } catch { /* healthz is informational; sign-in still works */ }

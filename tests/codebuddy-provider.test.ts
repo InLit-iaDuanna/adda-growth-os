@@ -8,7 +8,7 @@ import type { AppConfig } from '../packages/adapters/src/config';
 
 const config = (codebuddyBin: string, aiProvider: 'codebuddy_cli' | 'deterministic_offline'): AppConfig => ({
   mode: 'test', host: '127.0.0.1', port: 0, dataFile: '/tmp/adda-codebuddy-test.json', sessionSecret: 'test-session-secret-that-is-at-least-32-characters',
-  sessionTtlSeconds: 3600, workerHeartbeatSeconds: 10, allowTestOutbox: true, databaseAdapter: 'file-dev', aiProvider,
+  sessionTtlSeconds: 3600, workerHeartbeatSeconds: 10, allowTestOutbox: true, hideDemoLogin: false, databaseAdapter: 'file-dev', aiProvider,
   codebuddyBin, codebuddyModel: 'synthetic-test-model', codebuddyTimeoutMs: 2_000, codebuddyMaxOutputBytes: 100_000
 });
 

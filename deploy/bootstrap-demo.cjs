@@ -14,9 +14,11 @@ async function main() {
       'ADDA_DATA_FILE=/var/lib/adda-demo/demo-db.json',
       `SESSION_SECRET=${crypto.randomBytes(48).toString('hex')}`,
       'AI_PROVIDER=deterministic_offline', 'LIVE_EXTERNAL_WRITES=false',
-      'ALLOW_TEST_OUTBOX=false', 'WORKER_HEARTBEAT_SECONDS=5', 'NODE_ENV=production', ''
+      'ALLOW_TEST_OUTBOX=false', 'WORKER_HEARTBEAT_SECONDS=5', 'NODE_ENV=production', 'ADDA_HIDE_DEMO_LOGIN=true', ''
     ].join('\n'), { mode: 0o600 });
   }
+  // Hosted demos rotate away from the public demo password, so the one-click demo sign-in must stay hidden.
+  if (!/^ADDA_HIDE_DEMO_LOGIN=/m.test(fs.readFileSync(environmentFile, 'utf8'))) fs.appendFileSync(environmentFile, 'ADDA_HIDE_DEMO_LOGIN=true\n');
   const env = Object.fromEntries(fs.readFileSync(environmentFile, 'utf8').trim().split('\n').map(line => {
     const equals = line.indexOf('=');
     return [line.slice(0, equals), line.slice(equals + 1)];

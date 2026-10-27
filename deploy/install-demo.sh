@@ -41,6 +41,13 @@ ln -sfn "$release" /opt/adda-demo/current
 install -m 644 "$release/deploy/adda-demo-web.service" /etc/systemd/system/adda-demo-web.service
 install -m 644 "$release/deploy/adda-demo-worker.service" /etc/systemd/system/adda-demo-worker.service
 install -m 644 "$release/deploy/adda-demo.nginx.conf" /etc/nginx/conf.d/adda-demo.conf
+# Domain entry: HTTP (with ACME webroot) until a certificate exists, then HTTPS with redirect.
+install -d -m 755 /var/www/adda-acme
+if [[ -f /etc/letsencrypt/live/adda.suiwu.ai/fullchain.pem ]]; then
+    install -m 644 "$release/deploy/adda-domain-https.nginx.conf" /etc/nginx/conf.d/adda-domain.conf
+else
+    install -m 644 "$release/deploy/adda-domain-http.nginx.conf" /etc/nginx/conf.d/adda-domain.conf
+fi
 nginx -t
 systemctl daemon-reload
 systemctl enable adda-demo-web.service adda-demo-worker.service

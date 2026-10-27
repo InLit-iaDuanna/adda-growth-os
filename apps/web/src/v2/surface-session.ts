@@ -79,7 +79,7 @@ export function surfaceSession(K: any): void {
   });
 
   void (async () => {
-    try { const h = await api('/api/healthz'); $('demo-login').hidden = !h.demo; $('mode-bar').hidden = !h.demo; $('onboarding').hidden = !(h.has_business_data === false && (h.missing_configuration || []).length); }
+    try { const h = await api('/api/healthz'); $('demo-login').hidden = !(h.demo_login ?? h.demo); $('mode-bar').hidden = !h.demo; $('onboarding').hidden = !(h.has_business_data === false && (h.missing_configuration || []).length); }
     catch { /* informational */ }
     try { await session(); } catch { state.me = null; $('signin').hidden = false; $('app').hidden = true; }
   })();

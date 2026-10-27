@@ -12,8 +12,8 @@
       "typecheck": 0,
       "build": 0,
       "npm_test": {
-        "total": 176,
-        "passed": 176,
+        "total": 177,
+        "passed": 177,
         "failed": 0,
         "skipped": 0
       },

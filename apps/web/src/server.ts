@@ -138,6 +138,7 @@ async function route(
       service: 'adda-web',
       mode: config.mode,
       demo: config.mode === 'demo' || state.tenants.some((tenant) => tenant.mode === 'demo'),
+      demo_login: (config.mode === 'demo' || state.tenants.some((tenant) => tenant.mode === 'demo')) && !config.hideDemoLogin,
       database_adapter: config.databaseAdapter,
       schema_version: state.schemaVersion,
       has_business_data: hasBusinessData,

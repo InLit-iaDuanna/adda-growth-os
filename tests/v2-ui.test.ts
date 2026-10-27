@@ -135,3 +135,13 @@ test('attested publication links accept only plain http(s) URLs', async () => {
     assert.equal((await post(f.owner, `/api/publications/${intentId}/attest`, { evidence_url: 'https://example.com/post/1' })).response.status, 200);
   } finally { await f.close(); }
 });
+
+test('hosted demos can hide the one-click demo sign-in after rotating passwords', async () => {
+  const shown = await startTestApp({ seedDemo: true, mode: 'demo' });
+  const hidden = await startTestApp({ seedDemo: true, mode: 'demo', config: { hideDemoLogin: true } });
+  apps.push(shown, hidden);
+  const a = await new TestClient(shown.baseUrl).request('/api/healthz');
+  const b = await new TestClient(hidden.baseUrl).request('/api/healthz');
+  assert.equal(a.body.demo, true); assert.equal(a.body.demo_login, true);
+  assert.equal(b.body.demo, true); assert.equal(b.body.demo_login, false);
+});

@@ -14,6 +14,8 @@ export interface AppConfig {
   sessionTtlSeconds: number;
   workerHeartbeatSeconds: number;
   allowTestOutbox: boolean;
+  /** Hides the one-click demo sign-in when a hosted demo has rotated away from the public demo password. */
+  hideDemoLogin: boolean;
   databaseAdapter: 'file-dev' | 'postgres';
   whatsappAppSecret?: string;
   whatsappVerifyToken?: string;
@@ -77,6 +79,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     sessionTtlSeconds: asPositiveInt(env.SESSION_TTL_SECONDS, 8 * 60 * 60),
     workerHeartbeatSeconds: asPositiveInt(env.WORKER_HEARTBEAT_SECONDS, 10),
     allowTestOutbox: mode === 'test' && env.ALLOW_TEST_OUTBOX === 'true',
+    hideDemoLogin: env.ADDA_HIDE_DEMO_LOGIN === 'true',
     databaseAdapter,
     whatsappAppSecret: env.WHATSAPP_APP_SECRET || '',
     whatsappVerifyToken: env.WHATSAPP_VERIFY_TOKEN || '',
