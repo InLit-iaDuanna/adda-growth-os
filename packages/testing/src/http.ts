@@ -25,6 +25,7 @@ export async function startTestApp(options: { mode?: 'test' | 'production' | 'de
     workerHeartbeatSeconds: 10,
     allowTestOutbox: mode === 'test',
     hideDemoLogin: false,
+    allowLoopbackModel: true,
     databaseAdapter: 'file-dev',
     aiProvider: 'deterministic_offline',
     codebuddyBin: 'codebuddy',

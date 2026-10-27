@@ -7,21 +7,23 @@ import type { TaskModelSettings } from '../../domain/src/work-tasks';
 import { DomainError, requireCondition } from '../../domain/src/validation';
 
 const privateIp = (ip: string) => /^(127\.|10\.|192\.168\.|169\.254\.|0\.|172\.(1[6-9]|2\d|3[01])\.|::|f[cd]|fe[89ab]|::ffff:)/i.test(ip);
-export function selectModelAddresses(hostname: string, addresses: { address: string; family: number }[], errorStatus = 503) {
-  const local = ['localhost', '127.0.0.1', '::1'].includes(hostname);
+/** Loopback model servers are allowed only where the operator opted in (tests, an explicitly local install);
+ * a hosted server must never let a store owner point it at its own ports. */
+export function selectModelAddresses(hostname: string, addresses: { address: string; family: number }[], errorStatus = 503, allowLoopback = false) {
+  const local = allowLoopback && ['localhost', '127.0.0.1', '::1'].includes(hostname);
   const allowed = addresses.filter(a => local || !privateIp(a.address));
   requireCondition(allowed.length > 0, 'model_private_address_blocked', errorStatus);
   return allowed;
 }
-export async function validateModelUrl(raw: string, resolveDns = true): Promise<string> {
+export async function validateModelUrl(raw: string, resolveDns = true, allowLoopback = false): Promise<string> {
   let url: URL;
   try { url = new URL(raw); } catch { throw new DomainError('model_url_invalid', 400); }
-  const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+  const local = allowLoopback && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
   requireCondition(!url.username && !url.password && !url.search && !url.hash && (url.protocol === 'https:' || (local && url.protocol === 'http:')), 'model_url_invalid', 400);
   const hostname = url.hostname.replace(/^\[|\]$/g, '');
   if (!local && (resolveDns || isIP(hostname))) {
     const addresses = isIP(hostname) ? [{ address: hostname, family: isIP(hostname) }] : await lookup(hostname, { all: true }).catch(() => { throw new DomainError('model_dns_failed', 400); });
-    selectModelAddresses(hostname, addresses, 400);
+    selectModelAddresses(hostname, addresses, 400, allowLoopback);
   }
   return url.toString().replace(/\/+$/, '');
 }
@@ -49,8 +51,8 @@ export function publicModelSettings(s?: TaskModelSettings) {
 }
 
 /** Explicit Chat Completions JSON contract; no tools, redirects or template fallback. */
-export async function callCompatibleModel(s: TaskModelSettings, secret: string, prompt: string): Promise<unknown> {
-  const endpoint = await validateModelUrl(s.baseUrl, false);
+export async function callCompatibleModel(s: TaskModelSettings, secret: string, prompt: string, allowLoopback = false): Promise<unknown> {
+  const endpoint = await validateModelUrl(s.baseUrl, false, allowLoopback);
   const key = openKey(s.encryptedKey, secret, `${s.tenantId}:${s.storeId}`);
   const abort = new AbortController(), timer = setTimeout(() => abort.abort(), s.timeoutMs);
   try {
@@ -62,7 +64,7 @@ export async function callCompatibleModel(s: TaskModelSettings, secret: string, 
         // Validate the exact address used by this connection, closing the DNS-rebinding gap.
         lookup: (hostname, options, callback) => {
           void lookup(hostname, { all: true }).then(addresses => {
-            const allowed = selectModelAddresses(hostname, addresses);
+            const allowed = selectModelAddresses(hostname, addresses, 503, allowLoopback);
             if (options.all) callback(null, allowed);
             else callback(null, allowed[0].address, allowed[0].family);
           }).catch(error => callback(error instanceof DomainError ? error : new DomainError('model_dns_failed', 503), '', 4));

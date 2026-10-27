@@ -151,6 +151,10 @@ export interface Job {
 export interface DatabaseState {
   workTasks?: import('./work-tasks').WorkTask[];
   taskModelSettings?: import('./work-tasks').TaskModelSettings[];
+  chatThreads?: import('./chat').ChatThread[];
+  chatMessages?: import('./chat').ChatMessage[];
+  posConnections?: import('./pos').PosConnection[];
+  simulatorRuns?: import('./simulator').SimulatorRun[];
   schemaVersion: number;
   initializedAt: string;
   tenants: Tenant[];

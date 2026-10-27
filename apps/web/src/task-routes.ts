@@ -1,12 +1,15 @@
-import { createHash, createHmac, randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AppConfig } from '../../../packages/adapters/src/config';
 import { callCompatibleModel, publicModelSettings, sealModelKey, validateModelUrl } from '../../../packages/adapters/src/compatible-model';
 import { taskDraftInput, validateTaskDraft } from '../../../packages/adapters/src/task-agent';
+import { runCodeBuddyRole } from '../../../packages/adapters/src/codebuddy';
 import { JsonRepository, nowIso } from '../../../packages/db/src/repository';
 import { hasBrandPermission, hasPermission } from '../../../packages/domain/src/auth';
 import type { ActorContext } from '../../../packages/domain/src/types';
-import { parseDecimalMoney, readableTaskExport, taskInput, taskToken, taskView, visibleTask, type TaskModelSettings, type WorkTask } from '../../../packages/domain/src/work-tasks';
+import { parseDecimalMoney, readableTaskExport, taskInput, taskView, visibleTask, type TaskModelSettings } from '../../../packages/domain/src/work-tasks';
+import { createTaskInState, queueGenerationInState } from '../../../packages/adapters/src/task-state';
+export { createTaskInState, queueGenerationInState };
 import { contentDigest } from '../../../packages/domain/src/content-policy';
 import { DomainError, explicitTimestamp, requireCondition } from '../../../packages/domain/src/validation';
 import { parseCsv, parseOrdersCsv } from '../../../packages/domain/src/imports';
@@ -82,7 +85,7 @@ export async function handleTaskRoute(req: IncomingMessage, res: ServerResponse,
     if (method === 'POST') {
       requireCondition(['template', 'compatible', 'codebuddy'].includes(body.mode), 'model_mode_invalid', 400);
       requireCondition(body.mode !== 'codebuddy' || config.aiProvider === 'codebuddy_cli', 'codebuddy_not_configured', 409);
-      const baseUrl = body.mode === 'compatible' ? await validateModelUrl(body.baseUrl) : '';
+      const baseUrl = body.mode === 'compatible' ? await validateModelUrl(body.baseUrl, true, !!config.allowLoopbackModel) : '';
       requireCondition(body.mode !== 'compatible' || (typeof body.model === 'string' && body.model.trim().length > 0 && body.model.length <= 200), 'model_name_required', 400);
       const maxTokens = body.maxTokens ?? 2048, timeoutMs = body.timeoutMs ?? 60000, tokenField = body.tokenField ?? 'max_tokens';
       requireCondition(Number.isSafeInteger(maxTokens) && maxTokens >= 128 && maxTokens <= 16384 && Number.isSafeInteger(timeoutMs) && timeoutMs >= 1000 && timeoutMs <= 180000 && ['max_tokens', 'max_completion_tokens'].includes(tokenField), 'model_options_invalid', 400);
@@ -102,8 +105,15 @@ export async function handleTaskRoute(req: IncomingMessage, res: ServerResponse,
     requireCondition(hasPermission(actor, 'settings:manage'), 'model_settings_forbidden', 403);
     const body = await readBody(), storeId = validStore(repository, actor, body.store_id);
     const settings = repository.snapshot().taskModelSettings?.find(s => s.tenantId === actor.tenantId && s.storeId === storeId);
+    if (settings?.mode === 'codebuddy' || (!settings && config.aiProvider === 'codebuddy_cli')) {
+      // The signed-in Agent subscription: one tool-less round trip, no store data.
+      const probe = await runCodeBuddyRole(config, { role: 'reviewer', conversationId: `probe-${randomUUID()}`, prompt: JSON.stringify({ draft: 'Connection test. No store data.', facts: [] }) });
+      requireCondition(probe.ok || probe.errorCode !== 'auth_required', 'agent_login_required', 503);
+      requireCondition(probe.ok, 'agent_probe_failed', 503);
+      reply(res, 200, { ok: true, model: 'agent', scope: 'connection_only' }); return true;
+    }
     requireCondition(settings?.mode === 'compatible', 'model_not_configured', 409);
-    const result: any = await callCompatibleModel(settings, config.sessionSecret, 'Return exactly {"ok":true}. This is a connection test; no store data is included.');
+    const result: any = await callCompatibleModel(settings, config.sessionSecret, 'Return exactly {"ok":true}. This is a connection test; no store data is included.', !!config.allowLoopbackModel);
     requireCondition(result?.ok === true, 'model_probe_invalid', 503);
     reply(res, 200, { ok: true, model: settings.model, scope: 'connection_only' }); return true;
   }
@@ -149,17 +159,7 @@ export async function handleTaskRoute(req: IncomingMessage, res: ServerResponse,
     requireCondition(hasPermission(actor, 'campaign:create'), 'task_write_forbidden', 403);
     const body = await readBody();
     requireCondition(typeof body.request_key === 'string' && body.request_key.length >= 8 && body.request_key.length <= 120, 'request_key_required', 400);
-    const result = await repository.mutate(state => {
-      state.workTasks ??= [];
-      const input = taskInput(state, actor, body);
-      const existing = state.workTasks.find(t => t.tenantId === actor.tenantId && t.storeId === input.storeId && t.requestKey === body.request_key);
-      if (existing) { requireCondition(contentDigest({ goal: existing.goal, kind: existing.kind, languages: existing.languages, productIds: existing.productIds }) === contentDigest({ goal: input.goal, kind: input.kind, languages: input.languages, productIds: input.productIds }), 'request_key_conflict', 409); return existing; }
-      const now = nowIso(), id = randomUUID(), campaignId = randomUUID(), sourceLinkId = randomUUID();
-      state.campaigns.push({ id: campaignId, tenantId: actor.tenantId, storeId: input.storeId, name: input.goal.slice(0, 100), objective: input.goal, budgetMinor: null, productIds: input.productIds, assetIds: [], status: 'draft', needsInput: [], revision: 1, createdBy: actor.userId, createdAt: now, updatedAt: now });
-      state.sourceLinks.push({ id: sourceLinkId, tenantId: actor.tenantId, storeId: input.storeId, campaignId, label: input.goal.slice(0, 120), channel: 'manual', variant: null, tokenHash: createHmac('sha256', config.sessionSecret).update(taskToken(id, config.sessionSecret)).digest('hex'), status: 'active', createdBy: actor.userId, createdAt: now });
-      const task: WorkTask = { id, tenantId: actor.tenantId, ...input, campaignId, sourceLinkId, requestKey: body.request_key, status: 'draft', version: 1, revisionId: null, instruction: '', generationKey: null, lease: null, deadline: null, error: null, provider: 'template', createdBy: actor.userId, createdAt: now, updatedAt: now };
-      state.workTasks.push(task); return task;
-    });
+    const result = await repository.mutate(state => createTaskInState(state, actor, body, config.sessionSecret));
     reply(res, 201, { item: taskView(repository.snapshot(), actor, result, config.sessionSecret) }); return true;
   }
   const match = path.match(/^\/api\/work-tasks\/([^/]+)(?:\/(generate|edit|confirm|export|publish))?$/);
@@ -178,16 +178,12 @@ export async function handleTaskRoute(req: IncomingMessage, res: ServerResponse,
       });
     } else if (method === 'POST' && action === 'generate') {
       requireCondition(typeof body.request_key === 'string' && body.request_key.length >= 8 && body.request_key.length <= 120 && (body.instruction === undefined || (typeof body.instruction === 'string' && body.instruction.length <= 4000)), 'generation_input_invalid', 400);
-      await repository.mutate(state => { const t = visibleTask(state, actor, task.id); if (t.generationKey === body.request_key) { requireCondition(t.instruction === (body.instruction || ''), 'request_key_conflict', 409); return; }
-        requireCondition(body.version === t.version, 'task_version_conflict', 409); requireCondition(!['queued', 'running'].includes(t.status), 'task_generation_in_progress', 409);
-        t.version += 1; t.status = 'queued'; t.error = null; t.instruction = body.instruction || ''; t.generationKey = body.request_key; t.updatedAt = nowIso();
-        for (const a of state.contentApprovals.filter(a => a.resourceRevisionId === t.revisionId)) a.status = 'stale';
-      });
+      await repository.mutate(state => { queueGenerationInState(state, actor, task.id, body.request_key, body.instruction || '', body.version); });
     } else if (method === 'POST' && action === 'edit') {
       requireCondition(task.status === 'ready' && !!task.revisionId && typeof body.expected_hash === 'string' && body.package_data, 'task_not_editable', 409);
       const input = taskDraftInput(state, task);
       const allowed = input.productRefs.filter(p => p.priceMinor !== null).flatMap(p => [String(p.priceMinor), (p.priceMinor! / 100).toFixed(2)]);
-      allowed.push(...(([input.brandName, input.sourceExcerpt, ...input.productRefs.map(p => p.name)].join(' ').match(/\d+(?:\.\d+)?/g)) || []));
+      allowed.push(...(([input.brandName, input.sourceExcerpt, ...input.extraSources.map(e => e.excerpt), ...input.productRefs.map(p => p.name)].join(' ').match(/\d+(?:\.\d+)?/g)) || []));
       if (task.metricEvidence) {
         for (const summary of task.metricEvidence.summaries) requireCondition(body.package_data.variants?.find((v: any) => v.locale === summary.locale)?.caption?.startsWith(summary.text), 'analysis_summary_locked', 409);
         if (task.metricEvidence.netRevenueMinor !== null) allowed.push((task.metricEvidence.netRevenueMinor / 100).toFixed(2));

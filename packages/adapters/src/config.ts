@@ -16,6 +16,8 @@ export interface AppConfig {
   allowTestOutbox: boolean;
   /** Hides the one-click demo sign-in when a hosted demo has rotated away from the public demo password. */
   hideDemoLogin: boolean;
+  /** Lets compatible-model settings point at loopback (tests, or a local install that opts in). Off on hosted servers. */
+  allowLoopbackModel?: boolean;
   databaseAdapter: 'file-dev' | 'postgres';
   whatsappAppSecret?: string;
   whatsappVerifyToken?: string;
@@ -28,6 +30,8 @@ export interface AppConfig {
   codebuddyBin: string;
   codebuddyModel: string;
   codebuddyEffort?: CodeBuddyEffort;
+  /** CLI `--autocompact` window (e.g. `1m` for the 1M-token context); omitted when unset. */
+  codebuddyAutocompact?: string;
   /** Server-side transport for the opt-in CodeBuddy provider. */
   codebuddyTransport?: CodeBuddyTransport;
   /** Local CodeBuddy Web URL. Credentials never leave the server. */
@@ -80,6 +84,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     workerHeartbeatSeconds: asPositiveInt(env.WORKER_HEARTBEAT_SECONDS, 10),
     allowTestOutbox: mode === 'test' && env.ALLOW_TEST_OUTBOX === 'true',
     hideDemoLogin: env.ADDA_HIDE_DEMO_LOGIN === 'true',
+    allowLoopbackModel: mode === 'test' || mode === 'local' || env.ADDA_ALLOW_LOOPBACK_MODEL === 'true',
     databaseAdapter,
     whatsappAppSecret: env.WHATSAPP_APP_SECRET || '',
     whatsappVerifyToken: env.WHATSAPP_VERIFY_TOKEN || '',
@@ -91,6 +96,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     codebuddyBin: env.CODEBUDDY_BIN || 'codebuddy',
     codebuddyModel: env.CODEBUDDY_MODEL || 'deepseek-v4.1-flash',
     codebuddyEffort: asCodeBuddyEffort(env.CODEBUDDY_EFFORT),
+    codebuddyAutocompact: env.CODEBUDDY_AUTOCOMPACT?.trim() || undefined,
     codebuddyTransport: asCodeBuddyTransport(env.CODEBUDDY_TRANSPORT),
     codebuddyWebUrl: env.CODEBUDDY_WEB_URL || 'http://127.0.0.1:64178',
     codebuddyWebCwd: env.CODEBUDDY_WEB_CWD || process.cwd(),
@@ -114,6 +120,7 @@ export function validateConfig(config: AppConfig): string[] {
   if (!config.codebuddyModel.trim()) errors.push('codebuddy_model_required');
   if (config.codebuddyEffort && !['minimal', 'low', 'medium', 'high', 'xhigh', 'max'].includes(config.codebuddyEffort)) errors.push('codebuddy_effort_invalid');
   if (config.codebuddyTransport && !['cli', 'web_acp'].includes(config.codebuddyTransport)) errors.push('codebuddy_transport_invalid');
+  if (config.codebuddyAutocompact && !/^(auto|\d{1,7}k?|[1-9]m)$/i.test(config.codebuddyAutocompact)) errors.push('codebuddy_autocompact_invalid');
   if (config.codebuddyTransport === 'web_acp') {
     try { new URL(config.codebuddyWebUrl || ''); } catch { errors.push('codebuddy_web_url_invalid'); }
     if (!(config.codebuddyWebCwd || '').trim()) errors.push('codebuddy_web_cwd_required');

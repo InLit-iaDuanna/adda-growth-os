@@ -4,6 +4,7 @@ import type { ContentLocale } from './content';
 import { hasPermission } from './auth';
 import { requireCondition } from './validation';
 import { checkContentApproval, checkContentFacts } from './content-policy';
+import type { TraceStep } from './agent-trace';
 
 export interface WorkTask {
   id: string; tenantId: string; storeId: string; campaignId: string; sourceLinkId: string;
@@ -12,6 +13,8 @@ export interface WorkTask {
   revisionId: string | null; instruction: string; generationKey: string | null;
   lease: string | null; deadline: string | null; error: string | null; provider: string;
   createdBy: string; createdAt: string; updatedAt: string;
+  /** Real execution steps of the current generation, written by the worker (see agent-trace.ts). */
+  trace?: TraceStep[];
   metricEvidence?: { asOf: string; netRevenueMinor: number | null; orderCount: number | null; quality: string; sourceRefs: string[]; summaries: Array<{locale: ContentLocale; text: string}> };
 }
 
