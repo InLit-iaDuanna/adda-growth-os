@@ -97,7 +97,24 @@ export function clientKit() {
   }
   function lock(button: HTMLElement | null | undefined) { if (button instanceof HTMLButtonElement) { button.disabled = true; button.setAttribute('data-busy', ''); } }
   function form(formEl: HTMLFormElement) { const f = new FormData(formEl); return { f, val: (k: string) => String(f.get(k) ?? '').trim(), all: (k: string) => f.getAll(k).map(String) }; }
-  const uuid = () => crypto.randomUUID();
+  /** crypto.randomUUID only exists in secure contexts; the demo is also served over plain http, where
+   * getRandomValues still works. Request keys only need to be unique, not secret. */
+  const uuid = (): string => {
+    if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+    const b = crypto.getRandomValues(new Uint8Array(16));
+    b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+    const h = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+  };
+  /** navigator.clipboard is also secure-context only; fall back to a selected textarea. */
+  async function copyText(text: string): Promise<void> {
+    if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); return; }
+    const area = document.createElement('textarea');
+    area.value = text; area.setAttribute('readonly', ''); area.style.position = 'fixed'; area.style.opacity = '0';
+    document.body.append(area); area.select();
+    const ok = document.execCommand('copy'); area.remove();
+    if (!ok) throw { message: t('err.copyFailed') };
+  }
   /** localStorage can throw (private mode, blocked storage); preferences then simply do not persist. */
   const storeGet = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
   const storeSet = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* preference only */ } };
@@ -120,6 +137,6 @@ export function clientKit() {
   }
   const onLang = (fn: () => void) => { langHooks.push(fn); };
 
-  return { state, $, esc, t, has, codeText, errorText, can, api, scoped, money, moneyParts, when, ago, pct, locale, applyLang, setLang, onLang, toast, flash, run, lock, form, uuid, storeGet, storeSet, zonedIso };
+  return { state, $, esc, t, has, codeText, errorText, can, api, scoped, money, moneyParts, when, ago, pct, locale, applyLang, setLang, onLang, toast, flash, run, lock, form, uuid, copyText, storeGet, storeSet, zonedIso };
 }
 export type Kit = ReturnType<typeof clientKit>;

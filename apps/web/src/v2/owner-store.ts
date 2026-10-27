@@ -1,8 +1,29 @@
-/** Owner workspace — Metrics (observed data, attribution, POS imports) and Settings
+/** Owner workspace — Metrics (observed data and attribution; orders arrive from the till) and Settings
  * (store profile, menu prices, brand facts, model connection). */
 export function ownerData(K: any): void {
-  const { esc, t, api, scoped, can, toast, state } = K;
+  const { esc, t, api, scoped, can } = K;
   const O = K.o;
+  /** Observed-metric tiles; missing data shows its reason, never a zero. */
+  const day = (iso: string) => K.when(iso, { month: 'short', day: 'numeric' });
+
+  const stat = (label: string, value: string, unit = '', sub = '') => `<div class="stat"><p class="stat-l">${esc(label)}</p><p class="stat-v">${esc(value)}${unit ? `<small>${esc(unit)}</small>` : ''}</p><p class="stat-d">${esc(sub)}</p></div>`;
+  const na = (label: string, sub: string) => `<div class="stat"><p class="stat-l">${esc(label)}</p><p class="stat-v na">${esc(t('ov.na'))}</p><p class="stat-d warn">${esc(sub)}</p></div>`;
+
+  O.statsHtml = (m: any) => {
+    const s = m?.summary;
+    if (!s) {
+      const reason = K.has('ov.miss.' + m?.missing_reason) ? t('ov.miss.' + m.missing_reason) : t('ov.noData');
+      return `<div class="stats">${na(t('ov.netRevenue'), reason)}${na(t('ov.orders'), reason)}${na(t('ov.conversion'), reason)}${na(t('ov.retention'), reason)}</div>`;
+    }
+    const money = K.moneyParts(s.net_revenue_minor);
+    const observed = (s.complete_through ? t('ov.observedTo', { date: day(s.complete_through) }) : t('ov.observedSoFar')) + (s.quality === 'verified' ? '' : t('ov.provisionalSuffix'));
+    return `<div class="stats">${money ? stat(t('ov.netRevenue'), money.value, money.unit, observed) : na(t('ov.netRevenue'), t('ov.noRevenue'))}`
+      + stat(t('ov.orders'), String(s.qualified_order_count ?? '—'), '', t('ov.ordersSub'))
+      + (s.mature_7d_registration_cohort_count ? stat(t('ov.conversion'), K.pct(s.conversion_7d_rate), '', t('ov.convSub', { a: s.converted_7d_count, b: s.mature_7d_registration_cohort_count })) : na(t('ov.conversion'), t('ov.convNa')))
+      + (s.mature_30d_cohort_count ? stat(t('ov.retention'), K.pct(s.repeat_30d_rate), '', t('ov.retSub', { a: s.repeat_30d_count, b: s.mature_30d_cohort_count })) : na(t('ov.retention'), t('ov.retNa')))
+      + '</div>';
+  };
+
   const QUALITY: Record<string, string> = { verified: 'pill-ok', provisional: 'pill-run', missing: 'pill-fail' };
   const status = (s: string) => K.has('status.' + s) ? t('status.' + s) : s;
 
@@ -13,54 +34,23 @@ export function ownerData(K: any): void {
     return esc(item.value);
   }
 
+  /** Dashboard tab "analysis": every metric with its basis and completeness, and attribution. */
   O.pages.metrics = async (token: number) => {
-    O.title(t('nav.metrics'));
-    const [metrics, imports, campaigns] = await Promise.all([
+    O.title(O.mode === 'page' ? t('nav.ws.dashboard') : t('nav.metrics'));
+    const [metrics, campaigns, sim] = await Promise.all([
       api(scoped('/api/metrics')).catch((e: any) => ({ error: e })),
-      can('brand:read') ? api(scoped('/api/imports')).catch(() => ({ items: [] })) : Promise.resolve({ items: [] }),
-      api(scoped('/api/campaigns')).catch(() => ({ items: [] }))
+      api(scoped('/api/campaigns')).catch(() => ({ items: [] })),
+      can('import:write') ? api(scoped('/api/pos/connections')).catch(() => null) : Promise.resolve(null)
     ]);
     if (token !== O.epoch) return;
     const items = (metrics.items || []).filter((m: any) => !String(m.metric_key).startsWith('primary_attributed_revenue_minor:'));
     const attributed = Object.entries(metrics.summary?.primary_attributed_revenue_minor || {});
     const name = (id: string) => campaigns.items.find((c: any) => c.id === id)?.name || (id === 'unknown' ? t('met.unattributed') : id);
-    const sources = [...new Set((metrics.summary?.source_coverage || metrics.source_coverage || []).map((v: any) => v.source).filter(Boolean))] as string[];
-    O.view(`${metrics.error ? `<p class="notice notice-err">${esc(K.errorText(metrics.error))}</p>` : O.statsHtml(metrics)}
+    O.view(`${O.mode === 'page' && O.dashTabs ? O.dashTabs('analysis', !!sim?.simulator?.allowed) : ''}${metrics.error ? `<p class="notice notice-err">${esc(K.errorText(metrics.error))}</p>` : O.statsHtml(metrics)}
 <p class="notice">${esc(t('met.notice'))}</p>
 <section class="card"><p class="card-title">${esc(t('met.all'))}</p>${items.length ? `<table><thead><tr><th>${esc(t('met.col.metric'))}</th><th>${esc(t('met.col.value'))}</th><th>${esc(t('met.col.basis'))}</th><th>${esc(t('met.col.quality'))}</th><th>${esc(t('met.col.complete'))}</th></tr></thead><tbody>${items.map((m: any) => `<tr><td class="mono">${esc(m.metric_key)}</td><td>${value(m)}</td><td class="muted">${m.denominator !== null && m.denominator !== undefined ? esc(m.numerator) + ' / ' + esc(m.denominator) : '—'}</td><td><span class="pill ${QUALITY[m.quality] || 'pill-idle'}">${esc(status(m.quality))}</span></td><td class="muted">${esc(K.when(m.complete_through))}</td></tr>`).join('')}</tbody></table>` : `<p class="empty">${esc(K.has('ov.miss.' + metrics.missing_reason) ? t('ov.miss.' + metrics.missing_reason) : t('met.noData'))}</p>`}</section>
 ${attributed.length ? `<section class="card"><p class="card-title">${esc(t('met.attr'))}</p><table><tbody>${attributed.map(([id, minor]) => `<tr><td>${esc(name(id))}</td><td>${esc(K.money(minor as number))}</td></tr>`).join('')}</tbody></table><p class="muted">${esc(t('met.attrNote'))}</p></section>` : ''}
-${can('import:write') ? `<section class="card"><p class="card-title">${esc(t('met.import'))}</p><p class="muted">${esc(t('met.importHint'))}</p><form id="csv-simple"><div class="fld-row"><label class="fld"><span>${esc(t('met.source'))}</span><select name="source">${(sources.length ? sources : ['manual_csv']).map(s => `<option value="${esc(s)}">${esc(s === 'manual_csv' ? t('met.sourceDefault') : s)}</option>`).join('')}</select></label><label class="fld"><span>${esc(t('met.file'))}</span><input type="file" accept=".csv,text/csv" data-fill="csv-simple-content"></label></div><label class="fld"><span>${esc(t('met.paste'))}</span><textarea name="content" id="csv-simple-content" required placeholder="order_id,paid_at,amount"></textarea></label><button class="btn btn-primary">${esc(t('met.preview'))}</button></form><div id="csv-simple-preview"></div></section>
-<details class="card"><summary class="card-title">${esc(t('met.adv'))}</summary><form id="csv-advanced"><div class="fld-row"><label class="fld"><span>${esc(t('met.kind'))}</span><select name="kind">${['orders', 'refunds', 'members'].map(k => `<option value="${k}">${esc(t('met.kind.' + k))}</option>`).join('')}</select></label><label class="fld"><span>${esc(t('met.source'))}</span><input name="source" value="manual_csv" required></label><label class="fld"><span>${esc(t('met.completeThrough'))}</span><input name="complete_through" placeholder="2026-10-27T23:59:59+06:00"></label><label class="fld"><span>${esc(t('met.file'))}</span><input type="file" accept=".csv,text/csv" data-fill="csv-advanced-content"></label></div><label class="fld"><span>CSV</span><textarea name="content" id="csv-advanced-content" required placeholder="tenant_id,store_id,source,external_order_id,paid_at,currency,amount_paid_minor,status"></textarea></label><button class="btn btn-ghost">${esc(t('met.preview'))}</button></form><div id="csv-advanced-preview"></div></details>` : ''}
-<section class="card"><p class="card-title">${esc(t('met.history'))}</p>${imports.items.length ? imports.items.slice(0, 12).map((i: any) => `<div class="row"><div><p class="row-title">${esc(K.has('met.kind.' + i.kind) ? t('met.kind.' + i.kind) : i.kind)} · ${esc(i.source)}${i.file_name ? ' · ' + esc(i.file_name) : ''}</p><p class="row-meta"><span>${esc(t('met.validCount', { a: i.valid_row_count, b: i.row_count }))}</span>${i.error_count ? `<span>${esc(t('met.errCount', { n: i.error_count }))}</span>` : ''}<span>${esc(K.when(i.committed_at || i.created_at))}</span></p></div><span class="pill ${i.status === 'committed' ? 'pill-ok' : 'pill-idle'}">${esc(status(i.status))}</span></div>`).join('') : `<p class="empty">${esc(t('met.noImports'))}</p>`}</section>`);
-  };
-
-  O.submit['csv-simple'] = async (form: HTMLFormElement) => {
-    const { val } = K.form(form), box = document.getElementById('csv-simple-preview')!;
-    try {
-      const p = O.preview = await api('/api/assistant/orders/preview', 'POST', { store_id: state.storeId, source: val('source'), content: val('content') });
-      box.innerHTML = `<div class="variant"><p class="card-title">${esc(t('met.previewTitle', { n: p.rows.length, total: K.money(p.totalMinor) }))}</p><table><thead><tr><th>${esc(t('met.col.row'))}</th><th>${esc(t('met.col.order'))}</th><th>${esc(t('met.col.paid'))}</th><th>${esc(t('met.col.amount'))}</th></tr></thead><tbody>${p.rows.map((r: any) => `<tr><td>${r.row}</td><td class="mono">${esc(r.orderId)}</td><td>${esc(K.when(r.paidAt))}</td><td>${esc(K.money(r.amountMinor))}</td></tr>`).join('')}</tbody></table>${p.errors.length ? `<p class="notice notice-err">${esc(t('met.previewErr'))}</p>` : `<button class="btn btn-primary" data-action="csv-commit">${esc(t('met.commit'))}</button>`}</div>`;
-    } catch (e: any) {
-      if (e?.data?.rows) { box.innerHTML = `<div class="notice notice-err">${e.data.rows.filter((r: any) => r.errors?.length).map((r: any) => esc(t('met.rowErr', { row: r.row, id: r.orderId, errors: r.errors.map(K.codeText).join('; ') }))).join('<br>')}</div>`; return; }
-      throw e;
-    }
-  };
-  O.click['csv-commit'] = async () => {
-    const r = await api('/api/imports/' + O.preview.importId + '/commit', 'POST', {});
-    O.preview = null; state.dirty = false; await O.route();
-    toast(t('met.imported', { a: r.reconciliation.inserted, b: r.reconciliation.deduplicated }));
-  };
-  O.submit['csv-advanced'] = async (form: HTMLFormElement) => {
-    const { val } = K.form(form), box = document.getElementById('csv-advanced-preview')!;
-    const r = await api('/api/imports/preview', 'POST', { store_id: state.storeId, kind: val('kind'), source: val('source'), content: val('content'), ...(val('complete_through') ? { complete_through: val('complete_through') } : {}) });
-    O.advanced = r.import;
-    const pv = r.preview;
-    box.innerHTML = `<div class="variant"><p class="card-title">${esc(t('met.advValid', { a: pv.valid_row_count, b: pv.row_count }) + (r.idempotent_replay ? t('met.advReplay') : ''))}</p>${pv.errors.length ? `<div class="notice notice-err">${pv.errors.slice(0, 20).map((e: any) => esc(t('met.advRowErr', { row: e.row_number, message: K.has('err.' + e.code) ? t('err.' + e.code) : e.message || e.code }))).join('<br>')}</div>` : ''}${pv.valid_row_count ? `<button class="btn btn-primary" data-action="csv-advanced-commit">${esc(t('met.advCommit'))}</button>` : ''}</div>`;
-  };
-  O.click['csv-advanced-commit'] = async () => {
-    const r = await api('/api/imports/' + O.advanced.id + '/commit', 'POST', {});
-    state.dirty = false; await O.route();
-    const rec = r.reconciliation;
-    toast(t('met.advDone', { a: rec.inserted ?? 0, b: rec.deduplicated ?? 0, c: rec.corrections ?? 0 }));
+`);
   };
 }
 

@@ -8,8 +8,9 @@ import { surfaceBody, surfaceSession } from './surface-session';
 
 export const staffI18n = mergeDicts(commonDict, surfaceDict);
 
-/** Cashier desk: reserve a coupon, match it to an imported POS order, confirm event check-ins.
- * None of these create revenue; only the authoritative POS import does. */
+/** Cashier H5 — the store's till. Tap products, settle: every checkout is an authoritative order (priced by the
+ * server from approved prices) that flows straight into the dashboard and the Agent. Same-day refunds. Coupons and
+ * event check-ins stay below; they never create revenue on their own. */
 export function renderStaffPage(): RenderedPage {
   return renderV2({
     surface: 'staff', title: 'ADDA · Cashier', css: loginCss + staffCss, dict: staffI18n, defaultLang: 'zh-CN',
@@ -21,20 +22,66 @@ export function renderStaffPage(): RenderedPage {
 export function staffApp(K: any): void {
   const { esc, t, api, scoped, can, toast, state } = K;
   const O = K.o = { pages: {}, submit: {}, click: {}, submitPrefix: [] as any[] } as any;
-  O.allowed = () => can('campaign:create') || state.me?.role === 'CASHIER';
   O.deniedKey = 'st.denied';
   O.demoEmail = 'cashier@demo.adda.local';
   const fld = (label: string, control: string) => `<label class="fld"><span>${esc(label)}</span>${control}</label>`;
 
+  const HEARTBEAT_MS = 60_000;
+  let cart: Record<string, number> = {};
+  let reg: any = null;
+
+  function cartHtml() {
+    const lines = Object.entries(cart).filter(([, q]) => q > 0).map(([id, q]) => ({ m: reg.menu.find((x: any) => x.id === id), q })).filter(l => l.m);
+    const total = lines.reduce((s, l) => s + l.m.priceMinor * l.q, 0);
+    return `<div class="cart" id="cart">${lines.length ? `<ul>${lines.map(l => `<li><span>${esc(l.m.name)}</span><span class="qty"><button type="button" data-action="cart-dec" data-id="${esc(l.m.id)}" aria-label="−">−</button><b>${l.q}</b><button type="button" data-action="cart-inc" data-id="${esc(l.m.id)}" aria-label="+">+</button></span><b>${esc(K.money(l.m.priceMinor * l.q))}</b></li>`).join('')}</ul>` : `<p class="muted">${esc(t('till.cartEmpty'))}</p>`}
+<div class="pay"><label class="fld"><span>${esc(t('till.member'))}</span>${reg.members ? `<select name="member_id" id="till-member"><option value="">${esc(t('till.noMember'))}</option>${reg.members.map((m: any) => `<option value="${esc(m.id)}">${esc(m.label)}</option>`).join('')}</select>` : `<input id="till-member-code" maxlength="120" autocomplete="off" placeholder="${esc(t('till.memberCode'))}">`}</label>
+<button class="btn btn-primary pay-btn" type="button" data-action="till-pay" ${lines.length ? '' : 'disabled'}><span>${esc(t('till.pay'))}</span><b>${esc(K.money(total))}</b></button></div></div>`;
+  }
+
+  function tillHtml() {
+    const today = reg.today;
+    return `<section class="card till-top"><div class="today"><div><small>${esc(t('till.todayOrders'))}</small><b>${today.orders ?? 0}</b></div><div><small>${esc(t('till.todayRevenue'))}</small><b>${esc(today.revenueMinor === null ? '—' : K.money(today.revenueMinor))}</b></div></div></section>
+${reg.menu.length ? `<section class="menu-grid" aria-label="${esc(t('till.menu'))}">${reg.menu.map((m: any) => `<button type="button" class="item" data-action="cart-inc" data-id="${esc(m.id)}"><span>${esc(m.name)}</span><b>${esc(K.money(m.priceMinor))}</b>${cart[m.id] ? `<i>${cart[m.id]}</i>` : ''}</button>`).join('')}</section>${cartHtml()}`
+  : `<p class="notice">${esc(t('till.noMenu'))}</p>`}
+<div id="till-result"></div>
+<section class="card"><p class="card-title">${esc(t('till.recent'))}</p>${reg.recent.length ? reg.recent.map((o: any) => `<div class="row"><div><p class="row-title">${esc(o.items.map((i: any) => i.name + ' ×' + i.qty).join('，'))}</p><p class="row-meta"><span class="mono">${esc(o.externalOrderId)}</span><span>${esc(K.when(o.paidAt, { hour: '2-digit', minute: '2-digit' }))}</span></p></div><b>${esc(K.money(o.amountMinor))}</b>${o.refunded ? `<span class="pill pill-idle">${esc(t('till.refunded'))}</span>` : `<button class="btn btn-text btn-sm" type="button" data-action="till-refund" data-id="${esc(o.id)}">${esc(t('till.refund'))}</button>`}</div>`).join('') : `<p class="empty">${esc(t('till.noRecent'))}</p>`}</section>`;
+  }
+
   O.render = async (token: number) => {
     O.title(t('st.title'));
-    const events = await api(scoped('/api/events')).catch(() => ({ items: [] }));
+    const [register, events] = await Promise.all([api(scoped('/api/pos/register')), api(scoped('/api/events')).catch(() => ({ items: [] }))]);
     if (token !== O.epoch) return;
+    reg = register; state.currency = reg.currency || state.currency;
     const open = events.items.filter((e: any) => e.status === 'open');
-    O.view(`<section class="card"><p class="card-title">${esc(t('st.verify'))}</p><form id="coupon-reserve">${fld(t('st.couponToken'), `<input name="coupon_token" required maxlength="200" autocomplete="off" placeholder="${esc(t('st.couponPh'))}">`)}${fld(t('st.posRef'), '<input name="pos_order_ref" maxlength="120">')}<button class="btn btn-primary">${esc(t('st.verifyBtn'))}</button></form><div id="reserve-result" class="result"></div></section>
-<section class="card"><p class="card-title">${esc(t('st.match'))}</p><form id="coupon-match"><div class="fld-row">${fld(t('st.couponId'), `<input name="coupon_id" id="match-coupon" required maxlength="120" value="${esc(O.lastCoupon || '')}">`)}${fld(t('st.posOrder'), '<input name="pos_order_ref" required maxlength="120">')}</div>${fld(t('st.orderSource'), '<input name="order_source" required maxlength="80" value="manual_csv">')}<button class="btn btn-ghost">${esc(t('st.matchBtn'))}</button></form></section>
-<section class="card"><p class="card-title">${esc(t('st.checkin'))}</p>${open.length ? `<form id="checkin">${fld(t('st.event'), `<select name="event_id">${open.map((e: any) => `<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('')}</select>`)}${fld(t('st.registration'), '<input name="registration_id" required maxlength="120">')}<button class="btn btn-ghost">${esc(t('st.checkinBtn'))}</button></form><p class="muted">${esc(t('st.checkinNote'))}</p>` : `<p class="empty">${esc(t('st.noOpenEvents'))}</p>`}</section>`);
+    O.view(`<div id="till">${tillHtml()}</div>
+<details class="card"><summary class="card-title">${esc(t('till.more'))}</summary>
+<p class="card-title">${esc(t('st.verify'))}</p><form id="coupon-reserve">${fld(t('st.couponToken'), `<input name="coupon_token" required maxlength="200" autocomplete="off" placeholder="${esc(t('st.couponPh'))}">`)}${fld(t('st.posRef'), `<input name="pos_order_ref" maxlength="120" value="${esc(O.lastOrder || '')}">`)}<button class="btn btn-primary">${esc(t('st.verifyBtn'))}</button></form><div id="reserve-result" class="result"></div>
+<p class="card-title">${esc(t('st.match'))}</p><form id="coupon-match"><div class="fld-row">${fld(t('st.couponId'), `<input name="coupon_id" id="match-coupon" required maxlength="120" value="${esc(O.lastCoupon || '')}">`)}${fld(t('st.posOrder'), `<input name="pos_order_ref" id="match-order" required maxlength="120" value="${esc(O.lastOrder || '')}">`)}</div><input type="hidden" name="order_source" value="pos_register"><button class="btn btn-ghost">${esc(t('st.matchBtn'))}</button></form>
+${open.length ? `<p class="card-title">${esc(t('st.checkin'))}</p><form id="checkin">${fld(t('st.event'), `<select name="event_id">${open.map((e: any) => `<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('')}</select>`)}${fld(t('st.registration'), '<input name="registration_id" required maxlength="120">')}<button class="btn btn-ghost">${esc(t('st.checkinBtn'))}</button></form>` : ''}</details>`);
+    // While the till is open it vouches that every sale is in, so today's figures count as complete.
+    clearInterval(O.beat); O.beat = setInterval(() => { if (!document.hidden) void api('/api/pos/register/heartbeat', 'POST', { store_id: state.storeId }).catch(() => undefined); }, HEARTBEAT_MS);
+    void api('/api/pos/register/heartbeat', 'POST', { store_id: state.storeId }).catch(() => undefined);
   };
+  const redraw = () => { const box = document.getElementById('till'); if (box && reg) box.innerHTML = tillHtml(); };
+  O.click['cart-inc'] = (b: HTMLElement) => { cart[b.dataset.id!] = Math.min(99, (cart[b.dataset.id!] || 0) + 1); redraw(); };
+  O.click['cart-dec'] = (b: HTMLElement) => { cart[b.dataset.id!] = Math.max(0, (cart[b.dataset.id!] || 0) - 1); redraw(); };
+  O.click['till-pay'] = async () => {
+    const items = Object.entries(cart).filter(([, q]) => q > 0).map(([product_id, qty]) => ({ product_id, qty }));
+    const member = (document.getElementById('till-member') as HTMLSelectElement | null)?.value || undefined;
+    const memberCode = (document.getElementById('till-member-code') as HTMLInputElement | null)?.value.trim() || undefined;
+    O.payKey = O.payKey || K.uuid(); // kept until success, so a retry after a network error is the same order
+    const r = await api('/api/pos/checkout', 'POST', { store_id: state.storeId, items, member_id: member, member_code: memberCode, request_key: O.payKey });
+    O.payKey = null; cart = {}; reg = r.register; O.lastOrder = r.order.externalOrderId; redraw();
+    const box = document.getElementById('till-result');
+    if (box) box.innerHTML = `<p class="notice notice-ok" role="status">${esc(t('till.paid', { order: r.order.externalOrderId, amount: K.money(r.order.amountMinor) }))}</p>`;
+    const ref = document.getElementById('match-order') as HTMLInputElement | null; if (ref) ref.value = r.order.externalOrderId;
+  };
+  O.click['till-refund'] = async (b: HTMLElement) => {
+    if (!confirm(t('till.refundConfirm'))) return;
+    const r = await api('/api/pos/register/refund', 'POST', { store_id: state.storeId, order_id: b.dataset.id });
+    reg = r.register; redraw(); toast(t('till.refundDone'));
+  };
+  O.allowed = () => can('pos:checkout');
 
   O.submit['coupon-reserve'] = async (form: HTMLFormElement) => {
     const { val } = K.form(form), box = document.getElementById('reserve-result')!;

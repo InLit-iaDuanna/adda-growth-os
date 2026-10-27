@@ -4,7 +4,7 @@ import type { Dict } from './common';
 export const surfaceDict: Dict = {
   /* cashier desk */
   'st.title': ['Cashier', '收银台', 'ক্যাশিয়ার'],
-  'st.sub': ['Coupons and check-ins are not sales — revenue counts only after the POS order is imported.', '核券和签到不算成交——只有导入 POS 订单后才计入营收。', 'কুপন ও চেক-ইন বিক্রি নয় — POS অর্ডার ইমপোর্টের পরেই আয় গণনা হয়।'],
+  'st.sub': ['Tap products and settle — every checkout is an order on the dashboard at once. Coupons and check-ins alone are not sales.', '点商品、结账——每一单立即计入看板。单独核券或签到不算成交。', 'পণ্য ট্যাপ করে বিল করুন — প্রতিটি অর্ডার সঙ্গে সঙ্গে ড্যাশবোর্ডে যায়।'],
   'st.denied': ['This account cannot use the cashier desk.', '该账号不能使用收银台。', 'এই অ্যাকাউন্ট ক্যাশিয়ার ডেস্ক ব্যবহার করতে পারে না।'],
   'st.verify': ['Verify & reserve coupon', '核验并保留优惠券', 'কুপন যাচাই ও সংরক্ষণ'],
   'st.couponToken': ['Coupon token', '优惠券码', 'কুপন টোকেন'],

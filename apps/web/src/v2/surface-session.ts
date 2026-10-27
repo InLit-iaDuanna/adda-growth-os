@@ -79,7 +79,7 @@ export function surfaceSession(K: any): void {
   });
 
   void (async () => {
-    try { const h = await api('/api/healthz'); $('demo-login').hidden = !(h.demo_login ?? h.demo); $('mode-bar').hidden = !h.demo; $('onboarding').hidden = !(h.has_business_data === false && (h.missing_configuration || []).length); }
+    try { const h = await api('/api/healthz'); $('demo-login').hidden = !(h.demo_login ?? h.demo); $('onboarding').hidden = !(h.has_business_data === false && (h.missing_configuration || []).length); }
     catch { /* informational */ }
     try { await session(); } catch { state.me = null; $('signin').hidden = false; $('app').hidden = true; }
   })();
@@ -88,6 +88,6 @@ export function surfaceSession(K: any): void {
 /** Shared markup for the single-column surfaces; `titleKey`/`subKey` are dictionary keys. */
 export function surfaceBody(titleKey: string, subKey: string, mainClass: string): string {
   return loginHtml(titleKey, langSwitch())
-    + `<div id="app" hidden><div id="mode-bar" class="mode-bar" data-i18n="shell.demoBar" hidden></div><header class="surface-top"><a class="brand" href="/assistant">ADDA</a><div class="r">${langSwitch()}<select id="store-switch" data-i18n-aria="shell.store"></select><span id="user-name"></span><button id="signout" class="btn-text btn-sm" type="button" data-i18n="shell.signout"></button></div></header>`
+    + `<div id="app" hidden><header class="surface-top"><a class="brand" href="/assistant">ADDA</a><div class="r">${langSwitch()}<select id="store-switch" data-i18n-aria="shell.store"></select><span id="user-name"></span><button id="signout" class="btn-text btn-sm" type="button" data-i18n="shell.signout"></button></div></header>`
     + `<div class="${mainClass}"><h1 class="page-title" data-i18n="${titleKey}"></h1><p class="page-sub" data-i18n="${subKey}"></p><main id="view" tabindex="-1"><p class="loading" data-i18n="shell.loading"></p></main></div></div>`;
 }

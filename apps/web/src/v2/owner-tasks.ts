@@ -1,7 +1,7 @@
 /** Owner workspace — work tasks: list, detail, generation polling, editing, confirmation,
  * Bengali review, export, manual publication receipts. Registers renderers and handlers on K.o. */
 export function ownerTasks(K: any): void {
-  const { esc, t, api, can, toast, state } = K;
+  const { esc, t, api, scoped, can, toast, state } = K;
   const O = K.o = K.o || { pages: {}, submit: {}, click: {}, change: {}, timers: [] as any[], submitPrefix: [] as any[] };
   const LOCALES = ['en', 'zh-CN', 'bn'];
 
@@ -28,9 +28,22 @@ export function ownerTasks(K: any): void {
     return active.map((p: any) => `<label class="check"><input type="checkbox" name="product_ids" value="${esc(p.id)}" ${selected.includes(p.id) ? 'checked' : ''}>${esc(O.productName(p))} · ${p.price?.status === 'approved' ? esc(K.money(p.price.amountMinor)) : esc(t('tasks.pricePending'))}</label>`).join('');
   };
 
-  O.pages.tasks = async () => {
-    O.title(t('nav.tasks'));
-    O.view(`<div class="page-head"><h2>${esc(t('tasks.all', { n: O.tasks.length }))}</h2></div>${O.taskCards(O.tasks)}`);
+  /** One task list: content waiting for the owner, the Agent's drafts, and the daily brief's to-dos. */
+  O.pages.tasks = async (token: number) => {
+    O.title(t('nav.ws.tasks'));
+    const [tasks, content, brief] = await Promise.all([
+      api(scoped('/api/work-tasks')).then((r: any) => r.items).catch(() => []),
+      can('brand:approve') ? O.loadContent().catch(() => []) : Promise.resolve([]),
+      api(scoped('/api/reports/daily')).catch(() => ({ tasks: [] }))
+    ]);
+    if (token !== O.epoch) return;
+    O.tasks = tasks;
+    const waiting = can('brand:approve') ? O.pendingOf(content) : [];
+    O.setCount('approvals', waiting.length);
+    const todo = (brief.tasks || []).filter((x: any) => x.status !== 'done');
+    O.view(`<section class="card"><div class="card-head"><p class="card-title">${esc(t('tk.waiting', { n: waiting.length }))}</p></div><p class="muted">${esc(t('cr.notice'))}</p>${O.contentRows(waiting, t('cr.nothing'))}</section>
+<section class="card"><div class="card-head"><p class="card-title">${esc(t('tk.drafts', { n: tasks.length }))}</p><a class="btn btn-text btn-sm" href="#">${esc(t('tk.askAgent'))}</a></div>${tasks.length ? O.taskCards(tasks) : `<p class="empty">${esc(t('tk.noDrafts'))}</p>`}</section>
+<section class="card"><div class="card-head"><p class="card-title">${esc(t('tk.todo', { n: todo.length }))}</p></div>${todo.length ? todo.map((x: any) => `<div class="row"><div><p class="row-title">${esc(x.title)}</p><p class="row-meta">${(x.guardrails || []).map((g: string) => `<span>${esc(g)}</span>`).join('')}</p></div><form class="inline-form" data-ctask="${esc(x.id)}"><input name="evidence" required maxlength="2000" placeholder="${esc(t('chat.brief.evidence'))}" aria-label="${esc(t('chat.brief.evidence'))}"><button class="btn btn-ghost btn-sm">${esc(t('chat.brief.done'))}</button></form></div>`).join('') : `<p class="empty">${esc(t('tk.noTodo'))}</p>`}</section>`);
   };
 
   function nextStep(x: any) {
@@ -53,7 +66,7 @@ export function ownerTasks(K: any): void {
     const [label, cls] = O.taskStatus(x);
     const actions = [
       can('campaign:create') && !generating ? `<button class="btn ${revision ? 'btn-ghost' : 'btn-primary'}" data-action="task-generate">${esc(t(revision ? 'task.regenerate' : 'task.generate'))}</button>` : '',
-      can('brand:approve') && revision && !generating && !x.approvalValid && !x.factsChanged ? `<button class="btn btn-primary" data-action="task-confirm">${esc(t('task.confirm'))}</button>` : '',
+      can('brand:approve') && revision && !generating && !x.approvalValid && !x.factsChanged && !bnPending && !data?.needs_input?.length ? `<button class="btn btn-primary" data-action="task-confirm">${esc(t('task.confirm'))}</button>` : '',
       x.approvalValid ? `<button class="btn btn-primary" data-action="task-download">${esc(t('task.download'))}</button><button class="btn btn-ghost" data-action="task-copy">${esc(t('task.copy'))}</button>` : ''
     ].join('');
     const need = (n: string) => K.has('task.need.' + n) ? t('task.need.' + n) : n;
@@ -151,7 +164,7 @@ export function ownerTasks(K: any): void {
     const latest = (await api('/api/work-tasks/' + O.current.id)).item;
     if (!latest.approvalValid) { await O.route(); throw { message: t('t.confirmExpired') }; }
     const entry = location.origin + latest.sourceUrl;
-    await navigator.clipboard.writeText(link ? entry : latest.revision.packageData.variants.map((v: any) => `${v.title}\n\n${v.caption}\n\n${v.cta}`).join('\n\n') + '\n\n' + entry);
+    await K.copyText(link ? entry : latest.revision.packageData.variants.map((v: any) => `${v.title}\n\n${v.caption}\n\n${v.cta}`).join('\n\n') + '\n\n' + entry);
     toast(t('common.copied'));
   }
   O.click['task-copy'] = () => copy(false);

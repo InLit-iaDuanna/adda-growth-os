@@ -11,6 +11,21 @@ const surfaceTop = `
 
 export const staffCss = surfaceTop + `
 body{background:var(--canvas)}
+.till-top .today{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.till-top small{display:block;font-size:11px;color:var(--ink-4)}.till-top b{font-size:24px;font-weight:800;letter-spacing:-.6px}
+.menu-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:0 0 14px}
+.menu-grid .item{position:relative;text-align:left;border:1px solid var(--line);background:var(--white);border-radius:var(--r);padding:14px 14px 12px;min-height:84px;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;gap:6px;transition:border-color .1s,transform .1s}
+.menu-grid .item:hover{border-color:var(--ink)}.menu-grid .item:active{transform:scale(.98)}
+.menu-grid .item span{font-size:14px;font-weight:600;line-height:1.35}.menu-grid .item b{font-size:13px;color:var(--green)}
+.menu-grid .item i{position:absolute;top:8px;right:8px;font-style:normal;background:var(--ink);color:var(--yellow-b);font-size:11px;font-weight:800;border-radius:10px;padding:1px 7px}
+.cart{background:var(--white);border:1px solid var(--ink);border-radius:var(--r);padding:14px;margin-bottom:16px}
+.cart ul{list-style:none;margin:0 0 10px;padding:0}
+.cart li{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
+.cart .qty{display:flex;align-items:center;gap:8px}.cart .qty button{width:28px;height:28px;border:1px solid var(--line);background:var(--white);border-radius:var(--r);font-size:16px;cursor:pointer}
+.pay{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:end}
+.pay .fld{margin:0}
+.pay-btn{display:flex;gap:14px;align-items:center;font-size:15px;padding:12px 18px}.pay-btn b{font-size:17px}
+@media(max-width:640px){.pay{grid-template-columns:1fr}.pay-btn{justify-content:space-between}.menu-grid{grid-template-columns:1fr 1fr}}
 .desk{max-width:560px;margin:0 auto;padding:40px 20px 64px}
 .upload{display:block;border:1px dashed var(--line);border-radius:var(--r);padding:22px;text-align:center;cursor:pointer;color:var(--ink-4);font-size:13px;background:var(--white);transition:border-color .1s,color .1s}
 .upload:hover{border-color:var(--ink);color:var(--ink)}
