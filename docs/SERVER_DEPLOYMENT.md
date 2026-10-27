@@ -1,4 +1,36 @@
-# ADDA 服务器演示部署 — 2026-10-14
+# ADDA 服务器演示部署
+
+## 2026-10-27 · v2 界面与 adda.suiwu.ai
+
+- **版本**：发布目录 `/opt/adda-demo/releases/20261027-001449`，源码提交 `e44ca90`。上一版本记录在 `/opt/adda-demo/previous-release`，部署前数据备份为 `/opt/adda-demo/backups/pre-deploy-20261027T001710Z.json`。服务器上逐文件核对了 340 个文件的 SHA-256，证据见 [artifacts/G10/server-deploy-2026-10-27](../artifacts/G10/server-deploy-2026-10-27/deployment.json)。
+- **入口**：`http://107.151.246.46:8088/assistant`（收银 `/staff`、复核 `/review`）。域名入口 `adda.suiwu.ai` 的 Nginx 配置已就绪，在 `/etc/nginx/conf.d/adda-domain.conf`。
+- **DNS**：`suiwu.ai` 托管在 Cloudflare。需要添加 A 记录 `adda` → `107.151.246.46`；首次签发证书时请设为「仅 DNS」。
+- **证书**：DNS 生效后，在服务器执行：
+
+  ```sh
+  certbot certonly --webroot -w /var/www/adda-acme -d adda.suiwu.ai
+  bash /opt/adda-demo/current/deploy/install-demo.sh "$(readlink -f /opt/adda-demo/current)"
+  ```
+
+  安装脚本检测到证书后，会自动换成 HTTPS 配置（HTTP 跳转到 HTTPS）。续期由服务器上已有的 certbot 定时任务负责。
+- **账号**：四个演示账号各有独立的随机密码，保存在 `/etc/adda-demo-access.json`（权限 0600，所有者 root）。重新轮换的命令：
+
+  ```sh
+  cd /opt/adda-demo/current && /opt/adda-demo/node/bin/node deploy/rotate-demo-passwords.cjs && systemctl restart adda-demo-web adda-demo-worker
+  ```
+
+  该命令会吊销全部会话。`ADDA_HIDE_DEMO_LOGIN=true` 隐藏一键演示登录。
+- **事故记录**：首次轮换密码时，脚本以 root 身份重写了数据文件，服务因读不到文件中断了约 3 分钟。已用 `chown` 恢复所有者，脚本也已修复。数据经与备份核对无损失，只有会话被有意清空。
+- **回滚**：
+
+  ```sh
+  ln -sfn "$(cat /opt/adda-demo/previous-release)" /opt/adda-demo/current
+  systemctl restart adda-demo-web adda-demo-worker
+  ```
+
+---
+
+## 2026-10-14 首次部署
 
 ## 当前入口和边界
 

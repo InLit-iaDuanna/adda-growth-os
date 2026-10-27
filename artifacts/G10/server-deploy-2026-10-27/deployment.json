@@ -1,0 +1,47 @@
+{
+  "release_id": "20261027-001449",
+  "deployed_at": "2026-10-27T00:23:43+00:00",
+  "host": "107.151.246.46",
+  "source_commit": "e44ca90",
+  "tarball_sha256": "5ed2cad3cfdb8a2dfe84f2bd7310fc58c1c49053cbb1b4aeb3467c0e8eedfe90",
+  "files_verified_on_server": 340,
+  "previous_release": "/opt/adda-demo/releases/20261014-114619",
+  "pre_deploy_backup": "/opt/adda-demo/backups/pre-deploy-20261027T001710Z.json",
+  "data_integrity": "all record counts equal to the pre-deploy backup except sessions 8 -> 0 (intentionally revoked)",
+  "install_exit_code": 0,
+  "nginx_test": "ok",
+  "services": {
+    "adda-demo-web": "active",
+    "adda-demo-worker": "active"
+  },
+  "healthz": {
+    "mode": "demo",
+    "demo": true,
+    "demo_login": false
+  },
+  "public_checks": {
+    "http://107.151.246.46:8088/assistant": 200,
+    "http://adda.suiwu.ai/assistant (Host header, DNS not yet published)": 200,
+    "http://adda.suiwu.ai/ redirect": "302 -> /assistant",
+    "existing https://suiwu.ai/": 200
+  },
+  "passwords": {
+    "rotated": 4,
+    "independent_per_account": true,
+    "stored": "/etc/adda-demo-access.json (0600 root)",
+    "login_200": [
+      "OWNER",
+      "GROWTH_MANAGER",
+      "LOCAL_REVIEWER",
+      "CASHIER"
+    ],
+    "public_demo_password": "rejected (401)"
+  },
+  "incident": "rotate-demo-passwords.cjs rewrote demo-db.json as root, so the services could not read it (EACCES) for about three minutes; ownership restored with chown, services healthy, script fixed to hand files back to the directory owner",
+  "pending": [
+    "DNS A record adda.suiwu.ai -> 107.151.246.46 (Cloudflare zone; owner action)",
+    "Let's Encrypt certificate and HTTPS switch after DNS resolves"
+  ],
+  "external_writes": false,
+  "real_model": false
+}

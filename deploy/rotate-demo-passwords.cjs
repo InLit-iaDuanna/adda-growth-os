@@ -23,6 +23,9 @@ async function main() {
     state.sessions = [];
   });
   if (updated !== accounts.length) throw new Error('demo_accounts_missing');
+  // The repository rewrites the data file as root here; hand it back to the service account that owns the directory.
+  const owner = fs.statSync(require('node:path').dirname(env.ADDA_DATA_FILE));
+  for (const name of fs.readdirSync(require('node:path').dirname(env.ADDA_DATA_FILE))) fs.chownSync(require('node:path').join(require('node:path').dirname(env.ADDA_DATA_FILE), name), owner.uid, owner.gid);
   fs.writeFileSync(accessFile, JSON.stringify({ demo: true, rotated_at: new Date().toISOString(), accounts }, null, 2) + '\n', { mode: 0o600 });
   fs.chmodSync(accessFile, 0o600);
   console.log(JSON.stringify({ ok: true, rotated: updated, sessions_revoked: true, access_file: accessFile }));
